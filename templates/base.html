@@ -3,70 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}POS System{% endblock %}</title>
+  <title>{% block title %}SimPOS{% endblock %}</title>
 
-  <!-- Bootstrap 5 -->
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
     rel="stylesheet"
   />
-  <!-- Bootstrap Icons -->
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
     rel="stylesheet"
   />
-  <!-- jsPDF (client-side PDF generation) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <!-- jspdf autotable plugin for easy table rendering -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-
-  <!-- Custom styles -->
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body class="bg-light">
 
-  <!-- ── Navigation ── -->
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+{% if current_user.is_authenticated %}
+  <nav class="navbar navbar-expand-xl navbar-dark bg-dark shadow-sm">
     <div class="container-fluid">
-      <a class="navbar-brand fw-bold" href="/">
-        <i class="bi bi-shop me-2"></i>POS System
+      <a class="navbar-brand fw-bold" href="{{ url_for('orders.index') }}">
+        <i class="bi bi-box-seam me-2"></i>{{ business_name }}
       </a>
-      <button
-        class="navbar-toggler"
-        type="button"
-        data-bs-toggle="collapse"
-        data-bs-target="#navMenu"
-      >
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="navMenu">
-        <ul class="navbar-nav ms-auto">
+        <ul class="navbar-nav me-auto">
           <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="/">
-              <i class="bi bi-cart3 me-1"></i>POS
+            <a class="nav-link {% if request.endpoint in ['orders.index', 'orders.order_edit'] %}active{% endif %}"
+               href="{{ url_for('orders.index') }}">
+              <i class="bi bi-plus-square me-1"></i>New order
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == 'main.history' %}active{% endif %}" href="/history">
-              <i class="bi bi-clock-history me-1"></i>History
+            <a class="nav-link {% if request.endpoint in ['orders.orders_list', 'orders.order_detail'] %}active{% endif %}"
+               href="{{ url_for('orders.orders_list') }}">
+              <i class="bi bi-receipt me-1"></i>Orders
             </a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'catalog.items_page' %}active{% endif %}"
+               href="{{ url_for('catalog.items_page') }}">
+              <i class="bi bi-boxes me-1"></i>Catalog
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'catalog.suppliers_page' %}active{% endif %}"
+               href="{{ url_for('catalog.suppliers_page') }}">
+              <i class="bi bi-truck me-1"></i>Suppliers
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'orders.supplier_payments' %}active{% endif %}"
+               href="{{ url_for('orders.supplier_payments') }}">
+              <i class="bi bi-cash-coin me-1"></i>Supplier payments
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'reports.reports' %}active{% endif %}"
+               href="{{ url_for('reports.reports') }}">
+              <i class="bi bi-graph-up-arrow me-1"></i>Reports
+            </a>
+          </li>
+          {% if current_user.is_admin %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+              <i class="bi bi-gear me-1"></i>Admin
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="{{ url_for('admin.users') }}"><i class="bi bi-people me-2"></i>Users</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('admin.settings') }}"><i class="bi bi-sliders me-2"></i>Business settings</a></li>
+            </ul>
+          </li>
+          {% endif %}
         </ul>
+
+        <div class="dropdown">
+          <button class="btn btn-outline-light btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+            <i class="bi bi-person-circle me-1"></i>
+            {{ current_user.full_name or current_user.username }}
+            <span class="badge bg-secondary ms-1">{{ current_user.role_label }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li class="px-3 py-2 small text-muted">
+              Signed in as <strong>{{ current_user.username }}</strong>
+            </li>
+            <li><hr class="dropdown-divider" /></li>
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <button class="dropdown-item text-danger" type="submit">
+                  <i class="bi bi-box-arrow-right me-2"></i>Sign out
+                </button>
+              </form>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </nav>
+{% endif %}
 
-  <!-- ── Page content ── -->
-  <main class="container-fluid py-3">
-    {% block content %}{% endblock %}
-  </main>
+<main class="container-fluid py-3 {% if not current_user.is_authenticated %}login-shell{% endif %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      {% set css = 'danger' if category in ['error', 'danger'] else category %}
+      <div class="alert alert-{{ css }} alert-dismissible fade show shadow-sm" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
 
-  <!-- ── Toast container (global notifications) ── -->
-  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+  {% block content %}{% endblock %}
+</main>
 
-  <!-- Bootstrap JS -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
 
-  {% block extra_scripts %}{% endblock %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>window.CURRENCY_SYMBOL = {{ currency_symbol|tojson }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block extra_scripts %}{% endblock %}
 </body>
 </html>

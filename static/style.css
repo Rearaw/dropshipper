@@ -1,8 +1,6 @@
 /* ════════════════════════════════════════════════════════════════
-   style.css  –  POS System custom styles
+   style.css – dropshipping POS
    ════════════════════════════════════════════════════════════════ */
-
-/* ── Layout ─────────────────────────────────────────────────── */
 
 body {
   min-height: 100vh;
@@ -14,61 +12,80 @@ main.container-fluid {
   margin: 0 auto;
 }
 
-/* ── Inventory table ─────────────────────────────────────────── */
+.login-shell {
+  max-width: 440px;
+  margin: 8vh auto 0;
+}
 
-#inventoryTable thead th {
-  font-size: 0.78rem;
-  letter-spacing: 0.03em;
+.login-card .display-5 {
+  line-height: 1;
+}
+
+/* ── Navbar ─────────────────────────────────────────────────── */
+
+.navbar-brand {
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+  max-width: 260px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#inventoryTable tbody tr:hover {
-  background-color: #f0f7ff;
+.navbar .nav-link {
+  font-size: 0.9rem;
 }
 
-/* Tighter inputs inside the table */
-#inventoryTable input.form-control-sm {
+/* ── Order builder ──────────────────────────────────────────── */
+
+.search-results {
+  z-index: 1050;
+  max-height: 340px;
+  overflow-y: auto;
+  margin-top: 2px;
+}
+
+.search-results .list-group-item {
+  font-size: 0.88rem;
+}
+
+.order-lines input.form-control-sm,
+.order-lines select.form-select-sm {
   font-size: 0.82rem;
 }
 
-/* ── Cart table ──────────────────────────────────────────────── */
-
-#cartTable thead th {
-  font-size: 0.78rem;
+.order-lines td {
+  vertical-align: middle;
 }
 
-#cartTotal {
-  font-size: 1.1rem;
+/* ── Tables ─────────────────────────────────────────────────── */
+
+.table > :not(caption) > * > * {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
 }
 
-/* ── Cards ───────────────────────────────────────────────────── */
+.table thead th {
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* ── Cards ──────────────────────────────────────────────────── */
 
 .card-header {
   font-size: 0.9rem;
 }
 
-/* ── Receipt preview ─────────────────────────────────────────── */
-
-#receiptPreview {
-  max-height: 380px;
-  overflow-y: auto;
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
-#receiptPreview table {
-  width: 100%;
-  font-size: 0.82rem;
-}
-
-/* ── Badge (stock) ───────────────────────────────────────────── */
+/* ── Badges ─────────────────────────────────────────────────── */
 
 .badge {
-  font-size: 0.75rem;
-  min-width: 2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
-/* ── Spinner overlay on buttons ──────────────────────────────── */
+/* ── Buttons ────────────────────────────────────────────────── */
 
 button .spinner-border-sm {
   width: 0.85rem;
@@ -76,56 +93,16 @@ button .spinner-border-sm {
   border-width: 0.15em;
 }
 
-/* ── History table ───────────────────────────────────────────── */
-
-#historyTable td,
-#historyTable th {
-  vertical-align: middle;
-}
-
-/* ── Toast ───────────────────────────────────────────────────── */
+/* ── Toasts ─────────────────────────────────────────────────── */
 
 .toast-container {
   z-index: 1090;
 }
 
-/* ── Navbar ──────────────────────────────────────────────────── */
+/* ── Responsive tweaks ──────────────────────────────────────── */
 
-.navbar-brand {
-  font-size: 1.1rem;
-  letter-spacing: 0.02em;
-}
-
-/* ── Form areas (add/edit item, restock) ─────────────────────── */
-
-#itemFormArea,
-#stockAdjArea {
-  animation: slideDown 0.15s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* ── Responsive tweaks ───────────────────────────────────────── */
-
-@media (max-width: 992px) {
-  .col-lg-7,
-  .col-lg-5 {
-    margin-bottom: 1rem;
-  }
-}
-
-@media (max-width: 576px) {
-  #inventoryTable th:nth-child(3),
-  #inventoryTable td:nth-child(3) {
-    display: none; /* hide Purchase Price on very small screens */
+@media (max-width: 1200px) {
+  .navbar-brand {
+    max-width: 200px;
   }
 }

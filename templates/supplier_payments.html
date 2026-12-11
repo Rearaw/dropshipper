@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Supplier payments – SimPOS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-1"><i class="bi bi-cash-coin me-2"></i>Supplier payments</h4>
+    <p class="text-muted small mb-0">
+      Pay-per-item supplier report. Search by the order or receipt number from the customer receipt,
+      then click an item to see exactly how to pay that supplier.
+    </p>
+  </div>
+  <a href="{{ url_for('reports.reports') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-graph-up-arrow me-1"></i>Profit report
+  </a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-4">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Outstanding in this view</div>
+      <div class="fs-4 fw-bold text-warning">{{ outstanding|money }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Items in this view</div>
+      <div class="fs-4 fw-bold">{{ lines|length }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Total supplier cost in this view</div>
+      <div class="fs-4 fw-bold">{{ (lines|sum(attribute='line_cost'))|money }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white">
+    <form class="row g-2 align-items-end" method="get">
+      <div class="col-sm-3 col-md-2">
+        <label class="form-label small mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="unpaid" {% if status == 'unpaid' %}selected{% endif %}>Unpaid</option>
+          <option value="paid" {% if status == 'paid' %}selected{% endif %}>Paid</option>
+          <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+        </select>
+      </div>
+      <div class="col-sm-4 col-md-3">
+        <label class="form-label small mb-1">Supplier</label>
+        <select name="supplier_id" class="form-select form-select-sm">
+          <option value="">All suppliers</option>
+          {% for supplier in suppliers %}
+            <option value="{{ supplier.id }}" {% if supplier_id == supplier.id|string %}selected{% endif %}>
+              {{ supplier.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-5 col-md-4">
+        <label class="form-label small mb-1">Order / receipt / item</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+               placeholder="e.g. ORD-… or RCPT-…" />
+      </div>
+      <div class="col-sm-2">
+        <button class="btn btn-sm btn-outline-primary w-100" type="submit">
+          <i class="bi bi-funnel me-1"></i>Filter
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-dark">
+          <tr>
+            <th>Item</th>
+            <th>Order / receipt</th>
+            <th>Supplier</th>
+            <th class="text-center">Qty</th>
+            <th class="text-end">Unit cost</th>
+            <th class="text-end">Amount</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+          {% set instructions = line.supplier_payment_instructions or (line.supplier.payment_instructions if line.supplier else '') %}
+          <tr>
+            <td class="fw-semibold">{{ line.item_name }}</td>
+            <td class="small">
+              <a href="{{ url_for('orders.order_detail', order_id=line.order_id) }}" class="font-monospace">
+                {{ line.order.order_number }}
+              </a>
+              {% if line.approval %}
+                <div class="font-monospace text-muted">{{ line.approval.receipt_number }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if line.supplier_label %}
+                {{ line.supplier_label }}
+              {% else %}
+                <span class="badge bg-warning text-dark">No supplier</span>
+              {% endif %}
+            </td>
+            <td class="text-center">{{ line.quantity }}</td>
+            <td class="text-end">{{ line.cost_price|money }}</td>
+            <td class="text-end fw-semibold">{{ line.line_cost|money }}</td>
+            <td>
+              {% if line.supplier_paid %}
+                <span class="badge bg-success">Paid</span>
+                {% if line.supplier_paid_at %}
+                  <div class="small text-muted">{{ line.supplier_paid_at|dt('%Y-%m-%d') }}</div>
+                {% endif %}
+                {% if line.supplier_payment_reference %}
+                  <div class="small text-muted">Ref: {{ line.supplier_payment_reference }}</div>
+                {% endif %}
+              {% else %}
+                <span class="badge bg-warning text-dark">Unpaid</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-primary btn-pay-line"
+                      data-line-id="{{ line.id }}"
+                      data-order-id="{{ line.order_id }}"
+                      data-item="{{ line.item_name }}"
+                      data-supplier="{{ line.supplier_label or 'No supplier' }}"
+                      data-order-number="{{ line.order.order_number }}"
+                      data-receipt="{{ line.approval.receipt_number if line.approval else '' }}"
+                      data-qty="{{ line.quantity }}"
+                      data-cost="{{ line.line_cost }}"
+                      data-instructions="{{ instructions }}"
+                      data-paid="{{ '1' if line.supplier_paid else '0' }}"
+                      data-paid-at="{{ line.supplier_paid_at|dt('%Y-%m-%d %H:%M') if line.supplier_paid_at else '' }}"
+                      data-reference="{{ line.supplier_payment_reference }}"
+                      data-has-supplier="{{ '1' if (line.supplier_id or line.supplier_name) else '0' }}">
+                <i class="bi bi-eye"></i> Details / pay
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="text-center text-muted py-5">
+              No supplier payments match this filter.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card-footer small text-muted">
+    Showing {{ lines|length }} item(s). Outstanding is calculated from unpaid approved items in this view.
+  </div>
+</div>
+
+<!-- Payment details modal -->
+<div class="modal fade" id="payLineModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i><span id="payItemName"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <table class="table table-sm mb-3">
+          <tr><td class="text-muted">Supplier</td><td id="paySupplier" class="fw-semibold"></td></tr>
+          <tr><td class="text-muted">Order</td><td id="payOrder" class="font-monospace"></td></tr>
+          <tr><td class="text-muted">Customer receipt</td><td id="payReceipt" class="font-monospace"></td></tr>
+          <tr><td class="text-muted">Quantity</td><td id="payQty"></td></tr>
+          <tr><td class="text-muted">Amount to pay</td><td id="payAmount" class="fw-bold"></td></tr>
+          <tr><td class="text-muted">Status</td><td id="payStatus"></td></tr>
+        </table>
+
+        <div class="fw-semibold small mb-1"><i class="bi bi-credit-card me-1"></i>Supplier payment instructions</div>
+        <div id="payInstructions" class="border rounded bg-light p-2 small mb-3" style="white-space: pre-line;"></div>
+
+        <form method="post" id="payForm">
+          <input type="hidden" name="next" value="{{ request.url }}" />
+          <label class="form-label small mb-1">Payment reference</label>
+          <input type="text" name="reference" id="payReference" class="form-control form-control-sm mb-2"
+                 placeholder="Bank ref / mobile money txn / receipt no." />
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="paid" class="btn btn-success btn-sm" id="btnMarkPaid">
+              <i class="bi bi-check2-circle me-1"></i>Mark as paid
+            </button>
+            <button type="submit" name="action" value="unpaid" class="btn btn-outline-secondary btn-sm" id="btnMarkUnpaid">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Mark as unpaid
+            </button>
+            <a href="#" id="payOrderLink" class="btn btn-outline-primary btn-sm ms-auto">
+              Open order <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </form>
+        <div id="noSupplierNote" class="alert alert-warning small mt-3 mb-0 d-none">
+          This item has no supplier, so no supplier payment can be recorded.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const payLineModal = new bootstrap.Modal(document.getElementById("payLineModal"));
+  const payForm = document.getElementById("payForm");
+
+  document.querySelectorAll(".btn-pay-line").forEach((button) => {
+    button.addEventListener("click", () => {
+      const data = button.dataset;
+      document.getElementById("payItemName").textContent = data.item;
+      document.getElementById("paySupplier").textContent = data.supplier;
+      document.getElementById("payOrder").textContent = data.orderNumber;
+      document.getElementById("payReceipt").textContent = data.receipt || "—";
+      document.getElementById("payQty").textContent = data.qty;
+      document.getElementById("payAmount").textContent = moneyFmt(data.cost);
+      document.getElementById("payReference").value = data.reference || "";
+
+      const paid = data.paid === "1";
+      const status = document.getElementById("payStatus");
+      status.innerHTML = paid
+        ? `<span class="badge bg-success">Paid</span>${data.paidAt ? ` <span class="small text-muted">${escapeHtml(data.paidAt)}</span>` : ""}`
+        : `<span class="badge bg-warning text-dark">Unpaid</span>`;
+
+      document.getElementById("payInstructions").textContent =
+        data.instructions || "No payment instructions recorded for this supplier.";
+
+      const hasSupplier = data.hasSupplier === "1";
+      document.getElementById("noSupplierNote").classList.toggle("d-none", hasSupplier);
+      document.getElementById("btnMarkPaid").disabled = !hasSupplier;
+      document.getElementById("btnMarkUnpaid").disabled = !hasSupplier;
+      document.getElementById("btnMarkUnpaid").classList.toggle("d-none", !paid);
+
+      payForm.action = `/orders/${data.orderId}/lines/${data.lineId}/payment`;
+      document.getElementById("payOrderLink").href = `/orders/${data.orderId}`;
+      payLineModal.show();
+    });
+  });
+</script>
+{% endblock %}

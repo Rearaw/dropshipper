@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Orders – SimPOS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-1"><i class="bi bi-receipt me-2"></i>Orders &amp; quotes</h4>
+    <p class="text-muted small mb-0">
+      {% if current_user.is_admin %}All orders across the business.{% else %}Your orders.{% endif %}
+    </p>
+  </div>
+  <a href="{{ url_for('orders.index') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1"></i>New order
+  </a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white">
+    <form class="row g-2 align-items-end" method="get">
+      <div class="col-sm-4 col-md-3">
+        <label class="form-label small mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All statuses</option>
+          {% for value, label in [('draft','Draft / quote'), ('partial','Partially paid'), ('approved','Approved / paid'), ('cancelled','Cancelled')] %}
+            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-5">
+        <label class="form-label small mb-1">Search</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+               placeholder="Order no., receipt no., customer or phone…" />
+      </div>
+      <div class="col-sm-2">
+        <button class="btn btn-sm btn-outline-primary w-100" type="submit">
+          <i class="bi bi-funnel me-1"></i>Filter
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-dark">
+          <tr>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Created by</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th class="text-center">Items</th>
+            <th class="text-end">Paid</th>
+            <th class="text-end">Profit</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in orders %}
+          {% set meta = status_meta(order.status) %}
+          <tr>
+            <td class="font-monospace small fw-semibold">{{ order.order_number }}</td>
+            <td>
+              {{ order.customer_name or 'Walk-in' }}
+              {% if order.customer_phone %}<div class="small text-muted">{{ order.customer_phone }}</div>{% endif %}
+            </td>
+            <td class="small">{{ order.created_by.full_name or order.created_by.username if order.created_by else '—' }}</td>
+            <td class="small">{{ order.created_at|dt('%Y-%m-%d %H:%M') }}</td>
+            <td><span class="badge bg-{{ meta.css }}">{{ meta.label }}</span></td>
+            <td class="text-center">{{ order.lines|length }}</td>
+            <td class="text-end fw-semibold">
+              {% if order.active_approvals %}{{ order.active_total|money }}{% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+            <td class="text-end">
+              {% if order.active_approvals %}
+                <span class="text-success fw-semibold">{{ order.active_profit|money }}</span>
+              {% else %}<span class="text-muted">—</span>{% endif %}
+            </td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{{ url_for('orders.order_detail', order_id=order.id) }}">
+                Open <i class="bi bi-chevron-right"></i>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" class="text-center text-muted py-5">
+              No orders found. <a href="{{ url_for('orders.index') }}">Create a new order</a>.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <small class="text-muted">
+      Page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} order(s)
+    </small>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('orders.orders_list', page=pagination.prev_num or 1, status=status, q=q) }}">Prev</a>
+      </li>
+      {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+          <li class="page-item {% if p == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('orders.orders_list', page=p, status=status, q=q) }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('orders.orders_list', page=pagination.next_num or pagination.pages, status=status, q=q) }}">Next</a>
+      </li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

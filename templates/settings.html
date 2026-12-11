@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Business settings – SimPOS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-1"><i class="bi bi-sliders me-2"></i>Business settings</h4>
+    <p class="text-muted small mb-0">
+      Used as the header on customer receipts and as the default customer payment instructions.
+    </p>
+  </div>
+  <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-people me-1"></i>Users
+  </a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Business name *</label>
+        <input type="text" name="business_name" class="form-control"
+               value="{{ setting.business_name }}" required />
+        <div class="form-text">Printed at the top of the customer receipt.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Currency</label>
+        <input type="text" class="form-control" value="{{ currency_symbol }}" disabled />
+        <div class="form-text">Set with the <code>CURRENCY_SYMBOL</code> environment variable.</div>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Default customer payment instructions</label>
+        <textarea name="payment_instructions" class="form-control" rows="5">{{ setting.payment_instructions }}</textarea>
+        <div class="form-text">
+          Pre-filled each time an order is approved; it can be edited per approval and is printed
+          on the customer receipt (e.g. bank account, mobile money, payment reference rules).
+        </div>
+      </div>
+      <div class="col-12">
+        <button class="btn btn-primary" type="submit">
+          <i class="bi bi-floppy me-1"></i>Save settings
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

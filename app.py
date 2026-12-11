@@ -1,67 +1,142 @@
 """
 app.py – Flask application factory + entry point.
-
-Usage:
-    # Development
-    python app.py
-
-    # Production / flask CLI
-    flask --app app run
 """
-
 import os
-from flask import Flask
-from extensions import db, migrate
-from routes import bp
+
+from dotenv import load_dotenv
+from flask import Flask, render_template
+
+from extensions import db, login_manager, migrate
+
+load_dotenv()
 
 
 def create_app(config: dict = None) -> Flask:
-    """
-    Application factory.  Pass a dict to override default config
-    (useful for testing).
-    """
-    app = Flask(__name__)
+    app = Flask(__name__, instance_relative_config=True)
+    os.makedirs(app.instance_path, exist_ok=True)
 
     # ── Configuration ────────────────────────────────────────
-    base_dir = os.path.abspath(os.path.dirname(__file__))
     app.config.setdefault(
         "SQLALCHEMY_DATABASE_URI",
         os.environ.get(
             "DATABASE_URL",
-            f"sqlite:///{os.path.join(base_dir, 'pos.db')}",
+            f"sqlite:///{os.path.join(app.instance_path, 'simpos.db')}",
         ),
     )
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-me-in-production")
+    app.config["CURRENCY_SYMBOL"] = os.environ.get("CURRENCY_SYMBOL", "KSh")
+    app.config["DOCUMENTS_DIR"] = os.environ.get(
+        "DOCUMENTS_DIR", os.path.join(app.instance_path, "documents")
+    )
 
     if config:
         app.config.update(config)
 
+    os.makedirs(app.config["DOCUMENTS_DIR"], exist_ok=True)
+
     # ── Extensions ───────────────────────────────────────────
     db.init_app(app)
     migrate.init_app(app, db)
+    login_manager.init_app(app)
 
     # ── Blueprints ───────────────────────────────────────────
-    app.register_blueprint(bp)
+    from admin import bp as admin_bp
+    from auth import bp as auth_bp
+    from catalog import bp as catalog_bp
+    from orders import bp as orders_bp
+    from reports import bp as reports_bp
 
-    # ── Auto-create tables + seed data on first run ──────────
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(orders_bp)
+    app.register_blueprint(catalog_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(admin_bp)
+
+    # ── Jinja helpers ────────────────────────────────────────
+    from utils import line_status_meta, money, status_meta
+
+    app.jinja_env.filters["money"] = money
+    app.jinja_env.globals["status_meta"] = status_meta
+    app.jinja_env.globals["line_status_meta"] = line_status_meta
+
+    @app.context_processor
+    def inject_globals():
+        from models import BusinessSetting
+
+        setting = db.session.get(BusinessSetting, 1)
+        return {
+            "business_name": setting.business_name if setting else "SimPOS",
+            "currency_symbol": app.config["CURRENCY_SYMBOL"],
+        }
+
+    @app.errorhandler(403)
+    def forbidden(_error):
+        return render_template("error.html", code=403, message="You do not have permission to view this page."), 403
+
+    @app.errorhandler(404)
+    def not_found(_error):
+        return render_template("error.html", code=404, message="The page or record you requested was not found."), 404
+
+    # ── Database + seed ──────────────────────────────────────
     with app.app_context():
         db.create_all()
-        _seed_defaults()
+        _seed_defaults(app)
 
     return app
 
 
-def _seed_defaults():
-    """Insert the singleton ShopSetting row if the DB is brand-new."""
-    from models import ShopSetting
-    if ShopSetting.query.count() == 0:
-        db.session.add(ShopSetting(default_shop_name="My Main Store"))
+def _seed_defaults(app: Flask) -> None:
+    """Create the business settings row and the first admin account."""
+    from models import BusinessSetting, User
+    from utils import normalize_name
+
+    setting = db.session.get(BusinessSetting, 1)
+    if setting is None:
+        db.session.add(
+            BusinessSetting(
+                id=1,
+                business_name="My Business",
+                payment_instructions=(
+                    "Pay by bank transfer or mobile money. "
+                    "Please use the order number as the payment reference."
+                ),
+            )
+        )
         db.session.commit()
+
+    if User.query.count() == 0:
+        username = os.environ.get("ADMIN_USERNAME", "admin").strip() or "admin"
+        password = os.environ.get("ADMIN_PASSWORD", "admin123")
+        admin = User(
+            username=username,
+            normalized_username=normalize_name(username),
+            full_name="Administrator",
+            role=User.ROLE_ADMIN,
+            is_active=True,
+        )
+        admin.set_password(password)
+        db.session.add(admin)
+        db.session.commit()
+        app.logger.warning(
+            "Created the first administrator '%s'. Change its password after signing in.",
+            username,
+        )
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    from models import User
+
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        return None
 
 
 # ── Dev server entry point ───────────────────────────────
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    debug = os.environ.get("FLASK_ENV", "development") != "production"
+    app.run(debug=debug, host="0.0.0.0", port=5000)
