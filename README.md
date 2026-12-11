@@ -25,7 +25,7 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 | **Supplier payments** | Pay-per-item report. Search by order or receipt number, click an item to see the supplier's payment instructions, and mark it paid/unpaid with a reference. |
 | **Profit** | Per-line profit `(resale − supplier cost) × qty`; full margin shown. Order discounts reduce profit; shipping is pass-through. Reports by order and by supplier. |
 | **Loss checks** | Items with a sale price below supplier cost are flagged while building the order, on the order page, in the catalog and in reports. Approval is blocked unless *Approve at a loss* is explicitly ticked. |
-| **CSV** | Export the full item catalog to CSV. Admins can import items from CSV (supplier, buying price and last sale price); missing suppliers are created automatically. |
+| **CSV** | Export the full item catalog to CSV. Import an order from CSV into a new draft: map arbitrary column headings, include quantities, supplier, buying price and sale price. Missing catalog items and suppliers are created automatically. |
 | **Audit** | Approvals are immutable. Admin can void an approval to reopen its items; old PDFs are retained and excluded from reports. |
 | **PDFs** | Generated server-side with ReportLab and stored under `instance/documents/`. |
 
@@ -98,6 +98,22 @@ You can put these in a `.env` file; `python-dotenv` is installed.
 8. Use **Reports** for revenue, supplier cost, profit, margin, profit by order/supplier and
    outstanding supplier payments.
 
+### Import an order from CSV
+
+Go to **Orders → Import order CSV** and upload a file. The app reads the heading row and
+lets you map any column to item name, quantity, supplier, buying price or sale price.
+Use the **CSV template** link for the expected layout:
+
+```csv
+item_name,quantity,supplier,cost_price,sale_price
+USB-C phone charger,2,Acme Suppliers,500.00,750.00
+```
+
+Each row becomes a line on a new draft order, which you can review and approve normally.
+Missing catalog items and suppliers are created automatically; existing catalog prices are
+not overwritten (the CSV values apply to that order line). If no quantity column is mapped,
+every row defaults to quantity 1.
+
 ### Lifecycle
 
 ```
@@ -135,13 +151,14 @@ simpos/
 ├── utils.py            Validation, money, permissions, Jinja helpers
 ├── templates/
 │   ├── base.html, login.html, error.html
-│   ├── order_form.html, order_detail.html, orders.html
+│   ├── order_form.html, order_detail.html, orders.html, order_import.html
 │   ├── items.html, suppliers.html
 │   ├── supplier_payments.html, reports.html
 │   └── users.html, settings.html
 ├── static/
 │   ├── app.js          Shared toasts/helpers
 │   ├── order_form.js   Order builder
+│   ├── order_import.js CSV heading mapper
 │   └── style.css
 └── requirements.txt
 ```
@@ -179,7 +196,7 @@ server-rendered form posts with redirects.
 | Void an approval | ✅ | ❌ |
 | Manage users / business settings | ✅ | ❌ |
 | Add/edit catalog items and suppliers | ✅ | ✅ |
-| Import catalog items from CSV | ✅ | ❌ |
+| Import draft orders from CSV | ✅ | ✅ own orders |
 | Export catalog to CSV | ✅ | ✅ |
 | Delete catalog items / suppliers | ✅ | ❌ |
 | Mark supplier payments | ✅ | own orders |

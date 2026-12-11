@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Import order from CSV – SimPOS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h4 class="mb-1"><i class="bi bi-file-earmark-arrow-up me-2"></i>Import order from CSV</h4>
+    <p class="text-muted small mb-0">
+      Each CSV row becomes an item line on a new draft order. Quantities are imported,
+      and you can map any heading names before submitting.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('orders.order_import_template_csv') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-download me-1"></i>CSV template
+    </a>
+    <a href="{{ url_for('orders.orders_list') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back to orders
+    </a>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="orderImportForm">
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white fw-semibold">
+          <i class="bi bi-upload me-1"></i>CSV file and headings
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label small mb-1">CSV file *</label>
+            <input type="file" name="file" id="orderCsvFile" class="form-control"
+                   accept=".csv,text/csv" required />
+            <div class="form-text">
+              Maximum 5 MB. The first row must contain headings. You can use your own
+              heading names and match them below.
+            </div>
+          </div>
+
+          <div id="csvReadError" class="alert alert-danger d-none"></div>
+
+          <div id="mappingCard" class="border rounded bg-light p-3 d-none">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <h6 class="mb-0"><i class="bi bi-diagram-3 me-1"></i>Match CSV headings</h6>
+              <span class="badge bg-secondary" id="detectedCount"></span>
+            </div>
+            <p class="small text-muted mb-2">
+              Choose which CSV column supplies each order field. You do not need to
+              rename or re-save the file.
+            </p>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Item name *</label>
+                <select name="map_name" id="mapName" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Quantity</label>
+                <select name="map_quantity" id="mapQuantity" class="form-select form-select-sm"></select>
+                <div class="form-text">If left unmapped, every row imports as quantity 1.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small mb-1">Supplier</label>
+                <select name="map_supplier" id="mapSupplier" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Buying price / unit</label>
+                <select name="map_cost" id="mapCost" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Sale price / unit</label>
+                <select name="map_sale" id="mapSale" class="form-select form-select-sm"></select>
+              </div>
+            </div>
+
+            <div class="form-text mt-2" id="detectedHeadings"></div>
+          </div>
+
+          <div class="alert alert-info small mt-3 mb-0">
+            <i class="bi bi-info-circle me-1"></i>
+            Existing catalog items keep their catalog supplier and prices when a column
+            is blank. New item names and suppliers are created automatically. If a line
+            sells below supplier cost, it is flagged as a loss before approval.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header bg-secondary text-white fw-semibold">
+          <i class="bi bi-person me-1"></i>Order details
+        </div>
+        <div class="card-body">
+          <div class="mb-2">
+            <label class="form-label small mb-1">Customer name</label>
+            <input type="text" name="customer_name" class="form-control form-control-sm"
+                   value="{{ form.get('customer_name', '') }}" placeholder="Walk-in customer" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">Phone</label>
+            <input type="text" name="customer_phone" class="form-control form-control-sm"
+                   value="{{ form.get('customer_phone', '') }}" placeholder="Optional" />
+          </div>
+          <div>
+            <label class="form-label small mb-1">Notes</label>
+            <textarea name="notes" class="form-control form-control-sm" rows="3"
+                      placeholder="Delivery notes, special requests…">{{ form.get('notes', '') }}</textarea>
+          </div>
+        </div>
+        <div class="card-footer d-grid gap-2">
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-check2-circle me-1"></i>Import as draft order
+          </button>
+          <a href="{{ url_for('orders.orders_list') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='order_import.js') }}"></script>
+{% endblock %}

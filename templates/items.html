@@ -54,45 +54,6 @@
   </div>
 </div>
 
-{% if current_user.is_admin %}
-<div class="card shadow-sm mb-3">
-  <div class="card-header bg-secondary text-white fw-semibold">
-    <i class="bi bi-upload me-1"></i>Import items from CSV
-  </div>
-  <div class="card-body">
-    <form method="post" action="{{ url_for('catalog.import_items_csv') }}"
-          enctype="multipart/form-data" class="row g-2 align-items-end">
-      <div class="col-md-5">
-        <label class="form-label small mb-1">CSV file</label>
-        <input type="file" name="file" class="form-control form-control-sm" accept=".csv" required />
-      </div>
-      <div class="col-md-4">
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" name="update_existing" id="updateExistingItems" />
-          <label class="form-check-label small" for="updateExistingItems">
-            Update items that already exist (otherwise they are skipped)
-          </label>
-        </div>
-      </div>
-      <div class="col-md-3 d-grid">
-        <button class="btn btn-sm btn-secondary" type="submit">
-          <i class="bi bi-upload me-1"></i>Import CSV
-        </button>
-      </div>
-      <div class="col-12">
-        <div class="form-text">
-          Required column: <code>name</code> and <code>cost_price</code> (or
-          <code>buying_price</code>). Optional: <code>supplier</code>,
-          <code>last_sale_price</code>. Missing suppliers are created automatically.
-          <a href="{{ url_for('catalog.export_items_csv') }}">Export the current catalog</a>
-          to get a ready-made template.
-        </div>
-      </div>
-    </form>
-  </div>
-</div>
-{% endif %}
-
 {% set loss_items = items|selectattr('is_loss')|list %}
 {% if loss_items %}
 <div class="alert alert-danger shadow-sm">

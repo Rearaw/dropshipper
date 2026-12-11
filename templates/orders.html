@@ -9,9 +9,14 @@
       {% if current_user.is_admin %}All orders across the business.{% else %}Your orders.{% endif %}
     </p>
   </div>
-  <a href="{{ url_for('orders.index') }}" class="btn btn-primary">
-    <i class="bi bi-plus-lg me-1"></i>New order
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('orders.import_orders_csv') }}" class="btn btn-outline-success">
+      <i class="bi bi-file-earmark-arrow-up me-1"></i>Import order CSV
+    </a>
+    <a href="{{ url_for('orders.index') }}" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1"></i>New order
+    </a>
+  </div>
 </div>
 
 <div class="card shadow-sm">
@@ -86,7 +91,8 @@
           {% else %}
           <tr>
             <td colspan="9" class="text-center text-muted py-5">
-              No orders found. <a href="{{ url_for('orders.index') }}">Create a new order</a>.
+              No orders found. <a href="{{ url_for('orders.index') }}">Create a new order</a>
+              or <a href="{{ url_for('orders.import_orders_csv') }}">import one from CSV</a>.
             </td>
           </tr>
           {% endfor %}

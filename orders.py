@@ -12,29 +12,103 @@ two immutable PDFs: the customer receipt and the internal dealer/supplier
 report with the profit summary. Supplier payments are tracked per line and are
 independent of the customer payment.
 """
+import csv
+import io
+import re
 from datetime import datetime
 from decimal import Decimal
 
 from flask import (
-    Blueprint, abort, current_app, flash, jsonify, redirect, render_template,
+    Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template,
     request, send_file, url_for,
 )
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
+from catalog import save_item, save_supplier
 from extensions import db
 from models import (
     Approval, BusinessSetting, Item, Order, OrderDocument, OrderLine, Supplier,
 )
 from pdfgen import generate_documents
 from utils import (
-    ValidationError, can_manage_order, clean_name, new_number, require_order_access,
-    role_required, to_decimal, to_int,
+    ValidationError, can_manage_order, clean_name, new_number, normalize_name,
+    require_order_access, role_required, to_decimal, to_int,
 )
 
 bp = Blueprint("orders", __name__)
 
 PAYMENT_METHODS = ["Cash", "Card", "Bank Transfer", "Mobile Money", "PayPal", "Other"]
+
+ORDER_CSV_ALIASES = {
+    "name": {"name", "item", "item_name", "product", "product_name", "description"},
+    "quantity": {"quantity", "qty", "units", "unit_count", "count", "pcs"},
+    "supplier": {"supplier", "supplier_name", "vendor", "vendor_name"},
+    "cost": {
+        "cost_price", "cost", "buying_price", "buy_price", "purchase_price",
+        "supplier_cost", "unit_cost",
+    },
+    "sale": {
+        "sale_price", "selling_price", "resale_price", "price", "unit_price",
+        "last_sale_price",
+    },
+}
+
+
+def _normalize_csv_header(value) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(value or "").strip().lower()).strip("_")
+
+
+def _csv_number(value) -> str:
+    """Strip currency symbols, commas and spaces so Decimal() can parse it."""
+    return re.sub(r"[^0-9.\-]", "", str(value or ""))
+
+
+def _csv_column(mapping_value, headers, aliases):
+    """Resolve a user-selected heading, or fall back to a recognised alias."""
+    selected = (mapping_value or "").strip()
+    if selected:
+        if selected in headers:
+            return selected
+        target = _normalize_csv_header(selected)
+        for header in headers:
+            if _normalize_csv_header(header) == target:
+                return header
+    for header in headers:
+        if _normalize_csv_header(header) in aliases:
+            return header
+    return None
+
+
+def _parse_quantity(value) -> int:
+    raw = str(value or "").strip()
+    if not raw:
+        return 1
+    number = to_decimal(_csv_number(raw), "Quantity")
+    if number < 1 or number != number.to_integral_value():
+        raise ValidationError("Quantity must be a whole number of at least 1.")
+    return int(number)
+
+
+def _read_csv_upload(upload) -> str:
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose a CSV file to import.")
+    if not upload.filename.lower().endswith(".csv"):
+        raise ValidationError("The import file must have a .csv extension.")
+
+    raw = upload.read()
+    if not raw:
+        raise ValidationError("The CSV file is empty.")
+    if len(raw) > 5 * 1024 * 1024:
+        raise ValidationError("The CSV file is too large (maximum 5 MB).")
+
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("cp1252")
+        except UnicodeDecodeError:
+            raise ValidationError("Could not read the CSV. Save it as UTF-8 and try again.")
 
 
 # ══════════════════════════════════════════════════════════════
@@ -263,6 +337,186 @@ def order_edit(order_id):
         flash("Only draft orders can be edited. Void approvals first (admin).", "warning")
         return redirect(url_for("orders.order_detail", order_id=order.id))
     return _form_page(order)
+
+
+# ══════════════════════════════════════════════════════════════
+# CSV order import
+# ══════════════════════════════════════════════════════════════
+
+@bp.route("/orders/import", methods=["GET", "POST"])
+@login_required
+def import_orders_csv():
+    if request.method == "GET":
+        return render_template("order_import.html", form={})
+
+    try:
+        text = _read_csv_upload(request.files.get("file"))
+        try:
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
+        except csv.Error:
+            dialect = csv.excel
+        reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+        headers = [h for h in (reader.fieldnames or []) if h and str(h).strip()]
+        if not headers:
+            raise ValidationError("The CSV has no header row.")
+
+        name_col = _csv_column(
+            request.form.get("map_name"), headers, ORDER_CSV_ALIASES["name"]
+        )
+        if not name_col:
+            raise ValidationError(
+                "Map a CSV column for the item name (or name the heading 'item_name')."
+            )
+        quantity_col = _csv_column(
+            request.form.get("map_quantity"), headers, ORDER_CSV_ALIASES["quantity"]
+        )
+        supplier_col = _csv_column(
+            request.form.get("map_supplier"), headers, ORDER_CSV_ALIASES["supplier"]
+        )
+        cost_col = _csv_column(
+            request.form.get("map_cost"), headers, ORDER_CSV_ALIASES["cost"]
+        )
+        sale_col = _csv_column(
+            request.form.get("map_sale"), headers, ORDER_CSV_ALIASES["sale"]
+        )
+    except ValidationError as exc:
+        flash(str(exc), "danger")
+        return render_template("order_import.html", form=request.form)
+
+    parsed = []
+    errors = []
+    loss_names = []
+    created_items = 0
+    created_suppliers = 0
+
+    for raw_row in reader:
+        line_no = reader.line_num
+        name = clean_name(raw_row.get(name_col))
+        if not name:
+            errors.append(f"Row {line_no}: item name is missing.")
+            continue
+
+        try:
+            quantity = _parse_quantity(
+                raw_row.get(quantity_col) if quantity_col else ""
+            )
+
+            supplier_text = (
+                clean_name(raw_row.get(supplier_col)) if supplier_col else ""
+            )
+            supplier = None
+            if supplier_text:
+                supplier = Supplier.query.filter_by(
+                    normalized_name=normalize_name(supplier_text)
+                ).first()
+                if supplier is None:
+                    supplier = save_supplier(
+                        None, name=supplier_text, payment_instructions=""
+                    )
+                    created_suppliers += 1
+
+            item = Item.query.filter_by(normalized_name=normalize_name(name)).first()
+
+            cost_text = _csv_number(raw_row.get(cost_col)) if cost_col else ""
+            sale_text = _csv_number(raw_row.get(sale_col)) if sale_col else ""
+            if cost_text:
+                cost = to_decimal(cost_text, "Supplier cost")
+            else:
+                cost = item.cost_price if item is not None else Decimal("0.00")
+            if sale_text:
+                sale = to_decimal(sale_text, "Sale price")
+            else:
+                sale = (
+                    item.last_sale_price
+                    if item is not None and item.last_sale_price is not None
+                    else Decimal("0.00")
+                )
+            if cost < 0 or sale < 0:
+                raise ValidationError("Prices cannot be negative.")
+
+            if item is None:
+                item = save_item(
+                    None,
+                    name=name,
+                    supplier_id=supplier.id if supplier else "",
+                    cost_price=cost,
+                    last_sale_price=sale if sale_text else None,
+                )
+                created_items += 1
+            elif supplier is None:
+                supplier = item.supplier
+
+            parsed.append(
+                {
+                    "item": item,
+                    "supplier": supplier,
+                    "quantity": quantity,
+                    "cost_price": cost,
+                    "sale_price": sale,
+                }
+            )
+            if sale < cost:
+                loss_names.append(name)
+        except ValidationError as exc:
+            errors.append(f"Row {line_no} ({name}): {exc}")
+        except Exception:
+            db.session.rollback()
+            errors.append(f"Row {line_no} ({name}): could not be imported.")
+
+    if not parsed:
+        flash("No rows could be imported.", "warning")
+        if errors:
+            flash("; ".join(errors[:5]), "danger")
+        return render_template("order_import.html", form=request.form)
+
+    order = Order(
+        order_number=new_number("ORD"),
+        created_by_id=current_user.id,
+        customer_name=clean_name(request.form.get("customer_name")),
+        customer_phone=clean_name(request.form.get("customer_phone")),
+        notes=(request.form.get("notes") or "").strip(),
+        status=Order.STATUS_DRAFT,
+    )
+    db.session.add(order)
+    db.session.flush()
+    _write_lines(order, parsed)
+    db.session.commit()
+
+    flash(
+        f"Imported {len(parsed)} line(s) into {order.order_number}. "
+        f"Created {created_items} new catalog item(s) and "
+        f"{created_suppliers} new supplier(s).",
+        "success" if not errors else "warning",
+    )
+    if loss_names:
+        display = ", ".join(loss_names[:8])
+        extra = "" if len(loss_names) <= 8 else f" and {len(loss_names) - 8} more"
+        flash(
+            f"Loss warning: {len(loss_names)} imported line(s) sell below supplier cost: "
+            f"{display}{extra}. Approval will require a loss confirmation.",
+            "danger",
+        )
+    if errors:
+        display = "; ".join(errors[:5])
+        extra = "" if len(errors) <= 5 else f" ({len(errors) - 5} more)"
+        flash(f"{len(errors)} row(s) were skipped: {display}{extra}", "danger")
+
+    return redirect(url_for("orders.order_detail", order_id=order.id))
+
+
+@bp.route("/orders/import/template.csv")
+@login_required
+def order_import_template_csv():
+    output = io.StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output)
+    writer.writerow(["item_name", "quantity", "supplier", "cost_price", "sale_price"])
+    writer.writerow(["USB-C phone charger", 2, "Acme Suppliers", "500.00", "750.00"])
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=order-import-template.csv"},
+    )
 
 
 # ══════════════════════════════════════════════════════════════
