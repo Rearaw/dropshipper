@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}POS – Transaction History{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold"><i class="bi bi-clock-history me-2"></i>Transaction History</span>
+    <span class="badge bg-secondary" id="totalBadge">Loading…</span>
+  </div>
+
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="historyTable">
+        <thead class="table-dark">
+          <tr>
+            <th>Txn ID</th>
+            <th>Date / Time</th>
+            <th>Shop</th>
+            <th class="text-end">Total</th>
+            <th class="text-center">Action</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr>
+            <td colspan="5" class="text-center py-4">
+              <div class="spinner-border spinner-border-sm"></div> Loading…
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination footer -->
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <small class="text-muted" id="pageInfo">—</small>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-secondary" id="btnPrev" disabled>
+        <i class="bi bi-chevron-left"></i> Prev
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" id="btnNext" disabled>
+        Next <i class="bi bi-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Receipt Modal (same structure as POS page) ── -->
+<div class="modal fade" id="receiptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title"><i class="bi bi-receipt me-2"></i>Receipt – <span id="modalTxnId"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="receiptPreview" class="border rounded p-3 bg-white font-monospace small mb-3"></div>
+        <div class="d-flex align-items-center gap-3">
+          <label class="fw-semibold small mb-0">Page size:</label>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="pdfSize" id="sizeA4" value="a4" checked />
+            <label class="form-check-label" for="sizeA4">A4</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="pdfSize" id="size80mm" value="80mm" />
+            <label class="form-check-label" for="size80mm">80mm receipt roll</label>
+          </div>
+          <button class="btn btn-primary btn-sm ms-auto" id="btnGeneratePDF">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='receipt.js') }}"></script>
+<script src="{{ url_for('static', filename='history.js') }}"></script>
+{% endblock %}

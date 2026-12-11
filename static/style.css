@@ -1,0 +1,131 @@
+/* ════════════════════════════════════════════════════════════════
+   style.css  –  POS System custom styles
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Layout ─────────────────────────────────────────────────── */
+
+body {
+  min-height: 100vh;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+main.container-fluid {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* ── Inventory table ─────────────────────────────────────────── */
+
+#inventoryTable thead th {
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+#inventoryTable tbody tr:hover {
+  background-color: #f0f7ff;
+}
+
+/* Tighter inputs inside the table */
+#inventoryTable input.form-control-sm {
+  font-size: 0.82rem;
+}
+
+/* ── Cart table ──────────────────────────────────────────────── */
+
+#cartTable thead th {
+  font-size: 0.78rem;
+}
+
+#cartTotal {
+  font-size: 1.1rem;
+}
+
+/* ── Cards ───────────────────────────────────────────────────── */
+
+.card-header {
+  font-size: 0.9rem;
+}
+
+/* ── Receipt preview ─────────────────────────────────────────── */
+
+#receiptPreview {
+  max-height: 380px;
+  overflow-y: auto;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+#receiptPreview table {
+  width: 100%;
+  font-size: 0.82rem;
+}
+
+/* ── Badge (stock) ───────────────────────────────────────────── */
+
+.badge {
+  font-size: 0.75rem;
+  min-width: 2rem;
+}
+
+/* ── Spinner overlay on buttons ──────────────────────────────── */
+
+button .spinner-border-sm {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-width: 0.15em;
+}
+
+/* ── History table ───────────────────────────────────────────── */
+
+#historyTable td,
+#historyTable th {
+  vertical-align: middle;
+}
+
+/* ── Toast ───────────────────────────────────────────────────── */
+
+.toast-container {
+  z-index: 1090;
+}
+
+/* ── Navbar ──────────────────────────────────────────────────── */
+
+.navbar-brand {
+  font-size: 1.1rem;
+  letter-spacing: 0.02em;
+}
+
+/* ── Form areas (add/edit item, restock) ─────────────────────── */
+
+#itemFormArea,
+#stockAdjArea {
+  animation: slideDown 0.15s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Responsive tweaks ───────────────────────────────────────── */
+
+@media (max-width: 992px) {
+  .col-lg-7,
+  .col-lg-5 {
+    margin-bottom: 1rem;
+  }
+}
+
+@media (max-width: 576px) {
+  #inventoryTable th:nth-child(3),
+  #inventoryTable td:nth-child(3) {
+    display: none; /* hide Purchase Price on very small screens */
+  }
+}
