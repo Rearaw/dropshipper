@@ -4,21 +4,23 @@ models.py – SQLAlchemy ORM models for the dropshipping POS / order system.
 Domain overview
 ───────────────
 User            A staff account (admin / dealer / cashier).
-BusinessSetting Singleton: the dealer's business name + payment instructions.
+BusinessSetting Singleton: business profile, branding and payment instructions.
 Supplier        A source of goods, with payment instructions.
 Item            Catalog item: default supplier, cost price, last sale price.
 Order           A quote/order header owned by one user.
 OrderLine       One item on an order, with supplier + cost + sale price snapshots.
-Approval        A paid event. Approving lines creates one approval and two PDFs
-                (customer receipt + internal dealer/supplier profit report).
+Approval        A paid event. Approving lines creates one approval and three PDFs
+                (A4 receipt + thermal receipt + internal dealer profit report).
 OrderDocument   Stored PDF generated for an approval.
 
 Stock is intentionally NOT tracked: in this dropshipping model the
 dealer/admin/cashier verifies availability directly with the supplier.
 """
+import os
 from datetime import datetime
 from decimal import Decimal
 
+from flask import current_app
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -100,7 +102,47 @@ class BusinessSetting(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     business_name = db.Column(db.String(150), nullable=False, default="My Business")
     payment_instructions = db.Column(db.Text, nullable=False, default="")
+    address = db.Column(db.Text, nullable=False, default="")
+    phone = db.Column(db.String(50), nullable=False, default="")
+    email = db.Column(db.String(120), nullable=False, default="")
+    website = db.Column(db.String(120), nullable=False, default="")
+    kra_pin = db.Column(db.String(50), nullable=False, default="")
+    vat_number = db.Column(db.String(50), nullable=False, default="")
+    logo_filename = db.Column(db.String(255), nullable=False, default="")
+    receipt_footer = db.Column(db.Text, nullable=False, default="")
     updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+
+    @property
+    def logo_path(self):
+        """Absolute path to the uploaded logo, or None when unavailable."""
+        if not self.logo_filename:
+            return None
+        folder = current_app.config.get("BRANDING_DIR", "")
+        if not folder:
+            return None
+        path = os.path.join(folder, os.path.basename(self.logo_filename))
+        return path if os.path.isfile(path) else None
+
+    @property
+    def contact_lines(self) -> list:
+        lines = []
+        if self.address:
+            lines.append(self.address)
+        phone_email = " | ".join(
+            value for value in (self.phone, self.email) if value
+        )
+        if phone_email:
+            lines.append(phone_email)
+        if self.website:
+            lines.append(self.website)
+        tax_bits = []
+        if self.kra_pin:
+            tax_bits.append(f"KRA PIN: {self.kra_pin}")
+        if self.vat_number:
+            tax_bits.append(f"VAT No: {self.vat_number}")
+        if tax_bits:
+            lines.append(" | ".join(tax_bits))
+        return lines
 
     @classmethod
     def get(cls) -> "BusinessSetting":
@@ -350,7 +392,7 @@ class OrderLine(db.Model):
 
 
 class Approval(db.Model):
-    """A paid event: payment recorded and the two documents generated."""
+    """A paid event: payment recorded and the immutable documents generated."""
     __tablename__ = "approval"
 
     STATUS_ACTIVE = "active"
@@ -417,6 +459,7 @@ class OrderDocument(db.Model):
     __tablename__ = "order_document"
 
     KIND_CUSTOMER = "customer"
+    KIND_CUSTOMER_THERMAL = "customer_thermal"
     KIND_SUPPLIER = "supplier"
 
     id = db.Column(db.Integer, primary_key=True)

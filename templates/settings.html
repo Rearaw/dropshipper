@@ -6,7 +6,7 @@
   <div>
     <h4 class="mb-1"><i class="bi bi-sliders me-2"></i>Business settings</h4>
     <p class="text-muted small mb-0">
-      Used as the header on customer receipts and as the default customer payment instructions.
+      Business profile and branding used on customer receipts, quotations and internal dealer reports.
     </p>
   </div>
   <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm">
@@ -16,25 +16,91 @@
 
 <div class="card shadow-sm">
   <div class="card-body">
-    <form method="post" class="row g-3">
+    <form method="post" enctype="multipart/form-data" class="row g-3">
       <div class="col-md-6">
         <label class="form-label small fw-semibold">Business name *</label>
         <input type="text" name="business_name" class="form-control"
                value="{{ setting.business_name }}" required />
-        <div class="form-text">Printed at the top of the customer receipt.</div>
+        <div class="form-text">Printed at the top of receipts, quotes and dealer reports.</div>
       </div>
       <div class="col-md-6">
         <label class="form-label small fw-semibold">Currency</label>
         <input type="text" class="form-control" value="{{ currency_symbol }}" disabled />
         <div class="form-text">Set with the <code>CURRENCY_SYMBOL</code> environment variable.</div>
       </div>
-      <div class="col-12">
-        <label class="form-label small fw-semibold">Default customer payment instructions</label>
-        <textarea name="payment_instructions" class="form-control" rows="5">{{ setting.payment_instructions }}</textarea>
-        <div class="form-text">
-          Pre-filled each time an order is approved; it can be edited per approval and is printed
-          on the customer receipt (e.g. bank account, mobile money, payment reference rules).
+
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Phone</label>
+        <input type="text" name="phone" class="form-control" value="{{ setting.phone }}"
+               placeholder="+254 700 000 000" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Email</label>
+        <input type="email" name="email" class="form-control" value="{{ setting.email }}"
+               placeholder="sales@example.com" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Website</label>
+        <input type="text" name="website" class="form-control" value="{{ setting.website }}"
+               placeholder="www.example.com" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Address</label>
+        <input type="text" name="address" class="form-control" value="{{ setting.address }}"
+               placeholder="Shop / building / town" />
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">KRA PIN</label>
+        <input type="text" name="kra_pin" class="form-control" value="{{ setting.kra_pin }}"
+               placeholder="P051234567X" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">VAT number</label>
+        <input type="text" name="vat_number" class="form-control" value="{{ setting.vat_number }}"
+               placeholder="Optional" />
+        <div class="form-text">Printed on receipts when provided. Leave blank if not VAT-registered.</div>
+      </div>
+
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold">Business logo</label>
+        <input type="file" name="logo" class="form-control" accept=".png,.jpg,.jpeg,.webp" />
+        <div class="form-text">PNG, JPG or WEBP, maximum 2 MB. Used on receipts and quotes.</div>
+        {% if setting.logo_filename %}
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="remove_logo" id="removeLogo" />
+          <label class="form-check-label small" for="removeLogo">Remove the current logo</label>
         </div>
+        {% endif %}
+      </div>
+      <div class="col-md-4">
+        {% if setting.logo_path %}
+        <div class="border rounded p-2 text-center bg-light">
+          <img src="{{ url_for('admin.business_logo') }}" alt="Business logo"
+               class="img-fluid" style="max-height: 90px;" />
+        </div>
+        {% elif setting.logo_filename %}
+        <div class="border rounded p-3 text-center text-danger small bg-light">
+          Logo file is missing. Upload a new one.
+        </div>
+        {% else %}
+        <div class="border rounded p-3 text-center text-muted small bg-light">No logo uploaded.</div>
+        {% endif %}
+      </div>
+
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Default payment instructions</label>
+        <textarea name="payment_instructions" class="form-control" rows="4">{{ setting.payment_instructions }}</textarea>
+        <div class="form-text">
+          Pre-filled each time an order is approved, printed under <strong>How to pay</strong>
+          on the customer receipt, and used on quotes.
+        </div>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Receipt / quote footer</label>
+        <textarea name="receipt_footer" class="form-control" rows="3"
+                  placeholder="Returns policy, warranty, thank-you message…">{{ setting.receipt_footer }}</textarea>
+        <div class="form-text">Printed at the bottom of receipts and quotes.</div>
       </div>
       <div class="col-12">
         <button class="btn btn-primary" type="submit">

@@ -8,9 +8,10 @@ DRAFT ──(approve selected lines)──► PARTIAL / APPROVED
   └──(cancel)──► CANCELLED              └──(admin void approval)──► DRAFT again
 
 Approving lines records the customer payment (approval = paid) and generates
-two immutable PDFs: the customer receipt and the internal dealer/supplier
-report with the profit summary. Supplier payments are tracked per line and are
-independent of the customer payment.
+three immutable PDFs: the A4 customer receipt, the 80 mm thermal receipt and
+the internal dealer/supplier report with the profit summary. Supplier payments
+are tracked per line and are independent of the customer payment. Draft orders
+can also generate an on-demand A4 or thermal quotation/proforma.
 """
 import csv
 import io
@@ -30,7 +31,7 @@ from extensions import db
 from models import (
     Approval, BusinessSetting, Item, Order, OrderDocument, OrderLine, Supplier,
 )
-from pdfgen import generate_documents
+from pdfgen import generate_documents, generate_quote_pdf
 from utils import (
     ValidationError, can_manage_order, clean_name, new_number, normalize_name,
     require_order_access, role_required, to_decimal, to_int,
@@ -854,6 +855,39 @@ def mark_supplier_payment(order_id, line_id):
 # Documents
 # ══════════════════════════════════════════════════════════════
 
+@bp.route("/orders/<int:order_id>/quote.pdf")
+@login_required
+def order_quote(order_id):
+    """Generate an on-demand quotation/proforma for a draft order."""
+    order = _load_order(order_id)
+    if order.status != Order.STATUS_DRAFT:
+        flash("Quotations are available for draft orders only.", "warning")
+        return redirect(url_for("orders.order_detail", order_id=order.id))
+    if not order.pending_lines:
+        flash("Add at least one item before generating a quotation.", "warning")
+        return redirect(url_for("orders.order_detail", order_id=order.id))
+
+    thermal = request.args.get("format", "a4").lower() == "thermal"
+    output = io.BytesIO()
+    try:
+        generate_quote_pdf(order, output, thermal=thermal)
+    except Exception:
+        current_app.logger.exception("Quotation generation failed")
+        flash("The quotation could not be generated. Please try again.", "danger")
+        return redirect(url_for("orders.order_detail", order_id=order.id))
+
+    output.seek(0)
+    label = "thermal" if thermal else "a4"
+    response = send_file(
+        output,
+        as_attachment=False,
+        download_name=f"{order.order_number}-quote-{label}.pdf",
+        mimetype="application/pdf",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.route("/documents/<int:document_id>")
 @login_required
 def download_document(document_id):
@@ -870,7 +904,12 @@ def download_document(document_id):
         flash("The stored PDF is missing. It may have been removed from the server.", "danger")
         return redirect(url_for("orders.order_detail", order_id=order.id))
 
-    label = "receipt" if document.kind == OrderDocument.KIND_CUSTOMER else "dealer-report"
+    if document.kind == OrderDocument.KIND_CUSTOMER_THERMAL:
+        label = "thermal-receipt"
+    elif document.kind == OrderDocument.KIND_CUSTOMER:
+        label = "receipt"
+    else:
+        label = "dealer-report"
     return send_file(
         path,
         as_attachment=True,

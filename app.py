@@ -1,7 +1,9 @@
 """
 app.py – Flask application factory + entry point.
 """
+import mimetypes
 import os
+import socket
 
 from dotenv import load_dotenv
 from flask import Flask, render_template
@@ -9,6 +11,8 @@ from flask import Flask, render_template
 from extensions import db, login_manager, migrate
 
 load_dotenv()
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("font/woff", ".woff")
 
 
 def create_app(config: dict = None) -> Flask:
@@ -29,11 +33,15 @@ def create_app(config: dict = None) -> Flask:
     app.config["DOCUMENTS_DIR"] = os.environ.get(
         "DOCUMENTS_DIR", os.path.join(app.instance_path, "documents")
     )
+    app.config["BRANDING_DIR"] = os.environ.get(
+        "BRANDING_DIR", os.path.join(app.instance_path, "branding")
+    )
 
     if config:
         app.config.update(config)
 
     os.makedirs(app.config["DOCUMENTS_DIR"], exist_ok=True)
+    os.makedirs(app.config["BRANDING_DIR"], exist_ok=True)
 
     # ── Extensions ───────────────────────────────────────────
     db.init_app(app)
@@ -81,9 +89,43 @@ def create_app(config: dict = None) -> Flask:
     # ── Database + seed ──────────────────────────────────────
     with app.app_context():
         db.create_all()
+        _ensure_schema()
         _seed_defaults(app)
 
     return app
+
+
+def _ensure_schema() -> None:
+    """
+    Add settings columns introduced after the first release.
+
+    The app intentionally keeps a tiny, dependency-free upgrade path for
+    SQLite/Termux instead of requiring a migration command on the phone.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    if "business_setting" not in inspector.get_table_names():
+        return
+
+    existing = {column["name"] for column in inspector.get_columns("business_setting")}
+    additions = {
+        "address": "TEXT NOT NULL DEFAULT ''",
+        "phone": "VARCHAR(50) NOT NULL DEFAULT ''",
+        "email": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "website": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "kra_pin": "VARCHAR(50) NOT NULL DEFAULT ''",
+        "vat_number": "VARCHAR(50) NOT NULL DEFAULT ''",
+        "logo_filename": "VARCHAR(255) NOT NULL DEFAULT ''",
+        "receipt_footer": "TEXT NOT NULL DEFAULT ''",
+    }
+    for column, ddl in additions.items():
+        if column in existing:
+            continue
+        db.session.execute(
+            text(f"ALTER TABLE business_setting ADD COLUMN {column} {ddl}")
+        )
+    db.session.commit()
 
 
 def _seed_defaults(app: Flask) -> None:
@@ -137,6 +179,25 @@ def load_user(user_id):
 # ── Dev server entry point ───────────────────────────────
 app = create_app()
 
+def _lan_ip():
+    """Best-effort local network address, useful on Termux."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        sock.close()
+
+
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_ENV", "development") != "production"
+    lan_ip = _lan_ip()
+    print("SimPOS is running at:")
+    print("  Local:   http://127.0.0.1:5000")
+    if lan_ip:
+        print(f"  Network: http://{lan_ip}:5000")
+    if debug:
+        print("  Warning: debug mode is on. Set FLASK_ENV=production before sharing on a network.")
     app.run(debug=debug, host="0.0.0.0", port=5000)

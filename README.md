@@ -2,12 +2,18 @@
 
 A Flask + SQLAlchemy web app for a single-dealer dropshipping business. Items are sourced
 from different suppliers; a customer order can mix suppliers. When an order is approved
-(**approved = paid**), the app generates two immutable PDFs:
+(**approved = paid**), the app generates three immutable PDFs:
 
-1. **Customer receipt** — summarised items, totals, and how to pay the dealer.
-2. **Dealer supplier report** — internal document showing where each item is sourced,
-   the supplier's payment instructions, the supplier payment status, and a profit summary
-   (supplier cost vs resale price).
+1. **Customer receipt (A4)** — professional business header, items, totals, amount in words,
+   and **How to pay** instructions. Supplier costs and profit are never shown.
+2. **Customer receipt (80 mm thermal)** — compact till-roll version of the same receipt.
+3. **Dealer supplier report (A4, internal)** — where each item is sourced, the supplier's
+   payment instructions, supplier payment status, and a profit summary (supplier cost vs
+   resale price).
+
+Draft orders can also generate an **A4 or thermal quotation/proforma** on demand. Quotes
+are customer-facing (no supplier cost or profit) and are not stored because the draft can
+still change.
 
 There is no stock tracking: the dealer/cashier verifies availability with the supplier.
 
@@ -21,13 +27,14 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 | **Catalog** | Saved items with supplier, buying price and previous sale price. Search by typing. |
 | **Supplier discovery** | While typing a new item, the app suggests suppliers already linked to similar saved items. You can pick one, create a new supplier inline, or save the item without a supplier. |
 | **Orders** | One order can contain items from many suppliers. Draft/quote → approve selected lines (partial approval supported) → approved/paid. |
-| **Approval** | Records the customer payment method + reference, assigns supplier/payment snapshots, and generates both PDFs. Missing suppliers trigger a reminder before approval. |
+| **Approval** | Records the customer payment method + reference, assigns supplier/payment snapshots, and generates the A4 receipt, thermal receipt and dealer report. Missing suppliers trigger a reminder before approval. |
 | **Supplier payments** | Pay-per-item report. Search by order or receipt number, click an item to see the supplier's payment instructions, and mark it paid/unpaid with a reference. |
 | **Profit** | Per-line profit `(resale − supplier cost) × qty`; full margin shown. Order discounts reduce profit; shipping is pass-through. Reports by order and by supplier. |
 | **Loss checks** | Items with a sale price below supplier cost are flagged while building the order, on the order page, in the catalog and in reports. Approval is blocked unless *Approve at a loss* is explicitly ticked. |
 | **CSV** | Export the full item catalog to CSV. Import an order from CSV into a new draft: map arbitrary column headings, include quantities, supplier, buying price and sale price. Missing catalog items and suppliers are created automatically. |
 | **Audit** | Approvals are immutable. Admin can void an approval to reopen its items; old PDFs are retained and excluded from reports. |
-| **PDFs** | Generated server-side with ReportLab and stored under `instance/documents/`. |
+| **PDFs** | Generated server-side with ReportLab: A4 + 80 mm thermal receipts, A4 dealer report, and on-demand A4/thermal quotes. Issued approval PDFs are stored under `instance/documents/`. |
+| **Branding** | Business name, address, phone, email, website, KRA PIN, VAT number, logo, payment instructions and receipt footer under **Admin → Business settings**. |
 
 ---
 
@@ -45,6 +52,46 @@ python app.py
 ```
 
 Open **http://localhost:5000**.
+
+### Run on Termux and open it from another computer
+
+The app binds to `0.0.0.0`, so a phone running Termux can serve the POS to another
+computer on the same Wi-Fi network. No React build step is needed; the browser only
+loads the normal server-rendered pages. Bootstrap and Bootstrap Icons are vendored
+under `static/vendor/`, so the interface also works with no internet connection.
+
+```bash
+# One-time setup in Termux
+pkg install python
+pip install -r requirements.txt
+
+# Keep Android from sleeping while the server is running
+termux-wake-lock
+
+# Start the app (it prints the Local and Network addresses)
+# Use production mode when other devices can reach it; this disables the debugger.
+FLASK_ENV=production python app.py
+```
+
+Find the phone's Wi-Fi address if needed:
+
+```bash
+ip addr show wlan0
+# or: ifconfig wlan0
+```
+
+Then open `http://<phone-ip>:5000` on the other computer, for example
+`http://192.168.1.25:5000`.
+
+- Both devices must be on the same Wi-Fi network.
+- If the other computer cannot connect, check that the router is not using client/AP
+  isolation and that Android battery optimisation is not stopping Termux.
+- A DHCP reservation (static IP) for the phone makes the address stable.
+- To keep the server running after closing the Termux session:
+  `nohup env FLASK_ENV=production python app.py > simpos.log 2>&1 &`
+- This is a local-network setup, not an internet-facing deployment. Anyone on the same
+  network who knows the address can reach the login page, so use strong passwords.
+- Back up `instance/` regularly (database, uploaded logo and generated PDFs).
 
 On first run the database is created and a first administrator is seeded:
 
@@ -64,6 +111,7 @@ password after signing in. Create dealer/cashier accounts under **Admin → User
 | `SECRET_KEY` | `change-me-in-production` | Set a long random string in production |
 | `CURRENCY_SYMBOL` | `KSh` | Printed on documents and in the UI (defaults to Kenyan shillings) |
 | `DOCUMENTS_DIR` | `instance/documents` | Where generated PDFs are stored |
+| `BRANDING_DIR` | `instance/branding` | Where the uploaded business logo is stored |
 | `ADMIN_USERNAME` | `admin` | Used only when creating the first admin |
 | `ADMIN_PASSWORD` | `admin123` | Used only when creating the first admin |
 | `FLASK_ENV` | `development` | `production` disables debug mode |
@@ -75,8 +123,8 @@ You can put these in a `.env` file; `python-dotenv` is installed.
 ## Workflow
 
 1. **Create users** (admin) under **Admin → Users**.
-2. Set the dealer's **business name** and default customer payment instructions under
-   **Admin → Business settings**.
+2. Set the business **name, address, phone, email, website, KRA PIN, VAT number, logo,
+   default payment instructions and receipt footer** under **Admin → Business settings**.
 3. Add **suppliers** (name + payment instructions) under **Suppliers**.
 4. **New order**:
    - Search saved items and add them to the order.
@@ -92,7 +140,9 @@ You can put these in a `.env` file; `python-dotenv` is installed.
      payment instructions.
    - Review any loss warning. Tick **Approve at a loss** only if you intend to sell below cost.
    - **Approve selected & generate receipts**.
-6. Download the **customer receipt** and **dealer profit report** from the approval card.
+6. Download the **customer receipt (A4)**, **customer receipt (80 mm thermal)** and
+   **dealer profit report** from the approval card. While the order is still a draft, use
+   the **Quotation** menu to download an A4 or thermal quotation/proforma.
 7. Use **Supplier payments** to search by order/receipt, view each supplier's payment
    instructions, and mark items paid.
 8. Use **Reports** for revenue, supplier cost, profit, margin, profit by order/supplier and
@@ -122,7 +172,7 @@ DRAFT ──(approve selected lines)──► PARTIAL / APPROVED (paid)
   └──(cancel)──► CANCELLED               └──(admin voids approval)──► DRAFT again
 ```
 
-- **Approved = paid**: approving a batch records the customer payment and issues a receipt.
+- **Approved = paid**: approving a batch records the customer payment and issues the receipts.
 - **Partial approval**: approve some pending lines now, the rest later; each batch gets its
   own receipt number and PDFs.
 - **Editing**: drafts are editable. After approval, an admin must void the approval to edit
@@ -138,16 +188,16 @@ DRAFT ──(approve selected lines)──► PARTIAL / APPROVED (paid)
 
 ```
 simpos/
-├── app.py              Application factory, config, seed admin
+├── app.py              Application factory, config, seed admin, schema upgrade, LAN URL
 ├── extensions.py       db / migrate / login_manager
 ├── models.py           User, BusinessSetting, Supplier, Item, Order, OrderLine,
 │                       Approval, OrderDocument
 ├── auth.py             Login / logout
 ├── catalog.py          Item + supplier pages, forms and JSON APIs
-├── orders.py           Order builder, approvals, documents, supplier payments
+├── orders.py           Order builder, approvals, documents, quotes, supplier payments
 ├── reports.py          Profit / sales reporting
-├── admin.py            Users and business settings
-├── pdfgen.py           ReportLab customer receipt + dealer report
+├── admin.py            Users, business profile and logo upload
+├── pdfgen.py           ReportLab A4 + 80 mm thermal receipts, quotes, dealer report
 ├── utils.py            Validation, money, permissions, Jinja helpers
 ├── templates/
 │   ├── base.html, login.html, error.html
@@ -159,12 +209,14 @@ simpos/
 │   ├── app.js          Shared toasts/helpers
 │   ├── order_form.js   Order builder
 │   ├── order_import.js CSV heading mapper
-│   └── style.css
+│   ├── style.css
+│   └── vendor/         Local Bootstrap CSS/JS and Bootstrap Icons (offline use)
 └── requirements.txt
 ```
 
-Generated PDFs are written to `instance/documents/` and are only downloadable by the order
-owner or an administrator.
+Generated PDFs are written to `instance/documents/`, the uploaded logo to
+`instance/branding/`, and approval PDFs are only downloadable by the order owner or an
+administrator. Quotations are generated on demand and never stored.
 
 ---
 
@@ -207,8 +259,12 @@ server-rendered form posts with redirects.
 
 - Set `SECRET_KEY` to a long random string and change the seeded admin password.
 - Use `DATABASE_URL=postgresql://...`.
-- Persist `instance/` (database + generated PDFs), e.g. mount a volume.
+- Persist `instance/` (database, logo and generated PDFs), e.g. mount a volume.
 - Serve with **Gunicorn**: `gunicorn -w 4 "app:app"`.
 - Put **Nginx** in front for static files and SSL termination.
 - Do not delete `instance/documents/` — those are the immutable issued receipts.
+- Do not delete `instance/branding/` while a logo is configured.
+- New business-setting columns are added automatically to an existing SQLite database on
+  startup, so no migration command is needed on Termux. Back up the database first when
+  upgrading a production instance.
 - CSRF protection and email/WhatsApp delivery are not included in this iteration.
