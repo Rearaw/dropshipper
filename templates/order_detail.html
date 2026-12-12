@@ -109,7 +109,7 @@
     <div class="alert alert-warning m-3 mb-0 small">
       <i class="bi bi-exclamation-triangle me-1"></i>
       <strong>{{ missing_supplier|length }} item(s) have no supplier.</strong>
-      Assign one below, or leave it and tick <em>Approve anyway</em> when approving.
+      Assign one below, or tick <em>Approve anyway</em> if you include them in this payment.
     </div>
     {% endif %}
 
@@ -118,16 +118,36 @@
       <i class="bi bi-exclamation-octagon me-1"></i>
       <strong>{{ pending_loss|length }} item(s) are priced below supplier cost:</strong>
       {% for line in pending_loss %}{{ line.item_name }}{% if not loop.last %}, {% endif %}{% endfor %}.
-      Approval is blocked until you tick <em>Approve at a loss</em>.
+      If you include these items, tick <em>Approve at a loss</em> to continue.
     </div>
     {% endif %}
 
+    <div class="selection-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+      <div class="small text-muted">
+        <i class="bi bi-hand-index-thumb me-1"></i>
+        Click a row or tick the boxes to choose the items being paid.
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="small">
+          <strong id="selectedLineCount">{{ pending_lines|length }}</strong>
+          of {{ pending_lines|length }} selected
+          <span class="text-muted mx-1">·</span>
+          <span class="fw-semibold" id="selectedLineTotal">{{ pending_lines|sum(attribute='line_total')|money }}</span>
+        </div>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-outline-secondary" id="selectAllPending">Select all</button>
+          <button type="button" class="btn btn-outline-secondary" id="clearPending">Clear</button>
+        </div>
+      </div>
+    </div>
+
     <div class="table-responsive">
-      <table class="table align-middle mb-0">
+      <table class="table table-hover align-middle mb-0">
         <thead class="table-light">
           <tr>
             <th style="width:40px">
               <input type="checkbox" class="form-check-input" id="selectAllLines" checked
+                     aria-label="Select or deselect all pending items"
                      title="Select / deselect all pending lines" />
             </th>
             <th>Item</th>
@@ -141,10 +161,11 @@
         </thead>
         <tbody>
           {% for line in pending_lines %}
-          <tr class="{% if line.is_loss %}table-danger{% endif %}">
+          <tr class="selectable-row {% if line.is_loss %}table-danger{% endif %}" data-line-id="{{ line.id }}">
             <td>
               <input type="checkbox" class="form-check-input" name="line_ids"
-                     value="{{ line.id }}" form="approveForm" checked />
+                     value="{{ line.id }}" form="approveForm" data-line-total="{{ line.line_total }}"
+                     aria-label="Include {{ line.item_name }} in this payment" checked />
             </td>
             <td class="fw-semibold">
               {{ line.item_name }}
@@ -237,9 +258,16 @@
       </div>
       {% endif %}
 
-      <button type="submit" class="btn btn-success mt-3">
-        <i class="bi bi-check2-circle me-1"></i>Approve selected &amp; generate receipts
-      </button>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <div class="small text-muted">
+          <i class="bi bi-info-circle me-1"></i>
+          Only the ticked items in the table will be approved and marked as paid.
+        </div>
+        <button type="submit" class="btn btn-success px-4" id="approveSelectedBtn">
+          <i class="bi bi-check2-circle me-1"></i>
+          <span id="approveBtnLabel">Approve selected &amp; generate receipts</span>
+        </button>
+      </div>
     </form>
   </div>
   {% else %}
@@ -388,13 +416,88 @@
 
 {% block extra_scripts %}
 <script>
+  const lineChecks = Array.from(
+    document.querySelectorAll('input[name="line_ids"][form="approveForm"]')
+  );
   const selectAllLines = document.getElementById("selectAllLines");
+  const selectedLineCount = document.getElementById("selectedLineCount");
+  const selectedLineTotal = document.getElementById("selectedLineTotal");
+  const approveSelectedBtn = document.getElementById("approveSelectedBtn");
+  const approveBtnLabel = document.getElementById("approveBtnLabel");
+
+  function syncLineSelection() {
+    const selected = lineChecks.filter((checkbox) => checkbox.checked);
+
+    lineChecks.forEach((checkbox) => {
+      const row = checkbox.closest("tr");
+      if (row) row.classList.toggle("is-selected", checkbox.checked);
+    });
+
+    if (selectAllLines) {
+      selectAllLines.checked =
+        lineChecks.length > 0 && selected.length === lineChecks.length;
+      selectAllLines.indeterminate =
+        selected.length > 0 && selected.length < lineChecks.length;
+    }
+
+    if (selectedLineCount) selectedLineCount.textContent = selected.length;
+    if (selectedLineTotal) {
+      const total = selected.reduce(
+        (sum, checkbox) => sum + Number(checkbox.dataset.lineTotal || 0),
+        0
+      );
+      selectedLineTotal.textContent = moneyFmt(total);
+    }
+
+    if (approveSelectedBtn) approveSelectedBtn.disabled = selected.length === 0;
+    if (approveBtnLabel) {
+      if (selected.length === 0) {
+        approveBtnLabel.textContent = "Select items to approve";
+      } else if (selected.length === lineChecks.length) {
+        approveBtnLabel.textContent = `Approve all ${selected.length} items & generate receipts`;
+      } else {
+        approveBtnLabel.textContent = `Approve ${selected.length} selected & generate receipts`;
+      }
+    }
+  }
+
+  lineChecks.forEach((checkbox) => {
+    checkbox.addEventListener("change", syncLineSelection);
+  });
+
   if (selectAllLines) {
     selectAllLines.addEventListener("change", () => {
-      document
-        .querySelectorAll('input[name="line_ids"][form="approveForm"]')
-        .forEach((checkbox) => { checkbox.checked = selectAllLines.checked; });
+      lineChecks.forEach((checkbox) => { checkbox.checked = selectAllLines.checked; });
+      syncLineSelection();
     });
   }
+
+  document.querySelectorAll("tr.selectable-row").forEach((row) => {
+    row.addEventListener("click", (event) => {
+      if (event.target.closest("a, button, input, select, textarea, label, form")) return;
+      const checkbox = row.querySelector('input[name="line_ids"][form="approveForm"]');
+      if (!checkbox) return;
+      checkbox.checked = !checkbox.checked;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+
+  const selectAllPending = document.getElementById("selectAllPending");
+  if (selectAllPending) {
+    selectAllPending.addEventListener("click", () => {
+      lineChecks.forEach((checkbox) => { checkbox.checked = true; });
+      syncLineSelection();
+    });
+  }
+
+  const clearPending = document.getElementById("clearPending");
+  if (clearPending) {
+    clearPending.addEventListener("click", () => {
+      lineChecks.forEach((checkbox) => { checkbox.checked = false; });
+      syncLineSelection();
+    });
+  }
+
+  syncLineSelection();
 </script>
 {% endblock %}

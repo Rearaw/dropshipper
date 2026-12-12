@@ -28,7 +28,7 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 | **Supplier discovery** | While typing a new item, the app suggests suppliers already linked to similar saved items. You can pick one, create a new supplier inline, or save the item without a supplier. |
 | **Orders** | One order can contain items from many suppliers. Draft/quote → approve selected lines (partial approval supported) → approved/paid. |
 | **Approval** | Records the customer payment method + reference, assigns supplier/payment snapshots, and generates the A4 receipt, thermal receipt and dealer report. Missing suppliers trigger a reminder before approval. |
-| **Supplier payments** | Pay-per-item report. Search by order or receipt number, click an item to see the supplier's payment instructions, and mark it paid/unpaid with a reference. |
+| **Supplier payments** | Pay-per-item report. Search by order or receipt number, see each supplier's payment instructions, and mark one item or several selected items paid/unpaid with a reference. |
 | **Profit** | Per-line profit `(resale − supplier cost) × qty`; full margin shown. Order discounts reduce profit; shipping is pass-through. Reports by order and by supplier. |
 | **Loss checks** | Items with a sale price below supplier cost are flagged while building the order, on the order page, in the catalog and in reports. Approval is blocked unless *Approve at a loss* is explicitly ticked. |
 | **CSV** | Export the full item catalog to CSV. Import an order from CSV into a new draft: map arbitrary column headings, include quantities, supplier, buying price and sale price. Missing catalog items and suppliers are created automatically. |
@@ -135,7 +135,8 @@ You can put these in a `.env` file; `python-dotenv` is installed.
    - Save the draft.
 5. On the order page:
    - Assign suppliers to any items that still need one.
-   - Select the pending lines to approve (all are selected by default).
+   - Select the pending lines to approve (all are selected by default). Click a row or tick
+     the boxes to choose any number of items.
    - Enter the customer payment method, reference, discount, shipping and the customer
      payment instructions.
    - Review any loss warning. Tick **Approve at a loss** only if you intend to sell below cost.
@@ -144,7 +145,7 @@ You can put these in a `.env` file; `python-dotenv` is installed.
    **dealer profit report** from the approval card. While the order is still a draft, use
    the **Quotation** menu to download an A4 or thermal quotation/proforma.
 7. Use **Supplier payments** to search by order/receipt, view each supplier's payment
-   instructions, and mark items paid.
+   instructions, and tick several rows to mark them paid or unpaid in one action.
 8. Use **Reports** for revenue, supplier cost, profit, margin, profit by order/supplier and
    outstanding supplier payments.
 

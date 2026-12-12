@@ -6,8 +6,8 @@
   <div>
     <h4 class="mb-1"><i class="bi bi-cash-coin me-2"></i>Supplier payments</h4>
     <p class="text-muted small mb-0">
-      Pay-per-item supplier report. Search by the order or receipt number from the customer receipt,
-      then click an item to see exactly how to pay that supplier.
+      Pay-per-item supplier report. Tick several items to mark them paid together, or click
+      <strong>Details / pay</strong> to see the supplier's payment instructions.
     </p>
   </div>
   <a href="{{ url_for('reports.reports') }}" class="btn btn-outline-secondary btn-sm">
@@ -74,8 +74,13 @@
   <div class="card-body p-0">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead class="table-dark">
+        <thead class="table-light">
           <tr>
+            <th style="width:40px">
+              <input type="checkbox" class="form-check-input" id="selectAllPayments"
+                     aria-label="Select or deselect all payable items"
+                     title="Select / deselect all payable items" />
+            </th>
             <th>Item</th>
             <th>Order / receipt</th>
             <th>Supplier</th>
@@ -89,7 +94,15 @@
         <tbody>
           {% for line in lines %}
           {% set instructions = line.supplier_payment_instructions or (line.supplier.payment_instructions if line.supplier else '') %}
-          <tr>
+          {% set can_pay_supplier = line.supplier_id or line.supplier_name %}
+          <tr class="selectable-row" data-line-id="{{ line.id }}" data-line-cost="{{ line.line_cost }}">
+            <td>
+              <input type="checkbox" class="form-check-input payment-check"
+                     name="line_ids" value="{{ line.id }}" form="bulkPaymentForm"
+                     data-cost="{{ line.line_cost }}"
+                     aria-label="Select {{ line.item_name }} for supplier payment"
+                     {% if not can_pay_supplier %}disabled title="Assign a supplier before paying this item"{% endif %} />
+            </td>
             <td class="fw-semibold">{{ line.item_name }}</td>
             <td class="small">
               <a href="{{ url_for('orders.order_detail', order_id=line.order_id) }}" class="font-monospace">
@@ -136,14 +149,14 @@
                       data-paid="{{ '1' if line.supplier_paid else '0' }}"
                       data-paid-at="{{ line.supplier_paid_at|dt('%Y-%m-%d %H:%M') if line.supplier_paid_at else '' }}"
                       data-reference="{{ line.supplier_payment_reference }}"
-                      data-has-supplier="{{ '1' if (line.supplier_id or line.supplier_name) else '0' }}">
+                      data-has-supplier="{{ '1' if can_pay_supplier else '0' }}">
                 <i class="bi bi-eye"></i> Details / pay
               </button>
             </td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="8" class="text-center text-muted py-5">
+            <td colspan="9" class="text-center text-muted py-5">
               No supplier payments match this filter.
             </td>
           </tr>
@@ -154,6 +167,37 @@
   </div>
   <div class="card-footer small text-muted">
     Showing {{ lines|length }} item(s). Outstanding is calculated from unpaid approved items in this view.
+    Tick multiple rows to mark them paid in one go.
+  </div>
+</div>
+
+<!-- Bulk payment bar -->
+<div id="bulkPaymentBar" class="bulk-bar d-none">
+  <div class="card border-success shadow-lg">
+    <div class="card-body py-2">
+      <form id="bulkPaymentForm" method="post"
+            action="{{ url_for('orders.bulk_supplier_payments') }}"
+            class="d-flex flex-wrap align-items-center gap-2">
+        <input type="hidden" name="next" value="{{ request.full_path }}" />
+        <div class="small me-auto">
+          <span class="badge bg-success" id="bulkSelectedCount">0</span>
+          <span class="fw-semibold">selected</span>
+          <span class="text-muted mx-1">·</span>
+          <span class="fw-semibold" id="bulkSelectedTotal">{{ 0|money }}</span>
+        </div>
+        <input type="text" name="reference" class="form-control form-control-sm bulk-reference"
+               placeholder="Payment reference (optional)" />
+        <button type="submit" name="action" value="paid" class="btn btn-success btn-sm">
+          <i class="bi bi-check2-circle me-1"></i>Mark paid
+        </button>
+        <button type="submit" name="action" value="unpaid" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Mark unpaid
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="bulkClear">
+          Clear
+        </button>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -179,7 +223,7 @@
         <div id="payInstructions" class="border rounded bg-light p-2 small mb-3" style="white-space: pre-line;"></div>
 
         <form method="post" id="payForm">
-          <input type="hidden" name="next" value="{{ request.url }}" />
+          <input type="hidden" name="next" value="{{ request.full_path }}" />
           <label class="form-label small mb-1">Payment reference</label>
           <input type="text" name="reference" id="payReference" class="form-control form-control-sm mb-2"
                  placeholder="Bank ref / mobile money txn / receipt no." />
@@ -206,6 +250,76 @@
 
 {% block extra_scripts %}
 <script>
+  // ── Multi-select supplier payments ──────────────────────────
+  const paymentChecks = Array.from(
+    document.querySelectorAll('input[name="line_ids"][form="bulkPaymentForm"]')
+  );
+  const selectAllPayments = document.getElementById("selectAllPayments");
+  const bulkPaymentBar = document.getElementById("bulkPaymentBar");
+  const bulkSelectedCount = document.getElementById("bulkSelectedCount");
+  const bulkSelectedTotal = document.getElementById("bulkSelectedTotal");
+
+  function syncBulkSelection() {
+    const payableChecks = paymentChecks.filter((checkbox) => !checkbox.disabled);
+    const selected = paymentChecks.filter((checkbox) => checkbox.checked);
+
+    paymentChecks.forEach((checkbox) => {
+      const row = checkbox.closest("tr");
+      if (row) row.classList.toggle("is-selected", checkbox.checked);
+    });
+
+    if (selectAllPayments) {
+      selectAllPayments.checked =
+        payableChecks.length > 0 && selected.length === payableChecks.length;
+      selectAllPayments.indeterminate =
+        selected.length > 0 && selected.length < payableChecks.length;
+    }
+
+    if (bulkSelectedCount) bulkSelectedCount.textContent = selected.length;
+    if (bulkSelectedTotal) {
+      const total = selected.reduce(
+        (sum, checkbox) => sum + Number(checkbox.dataset.cost || 0),
+        0
+      );
+      bulkSelectedTotal.textContent = moneyFmt(total);
+    }
+    if (bulkPaymentBar) bulkPaymentBar.classList.toggle("d-none", selected.length === 0);
+  }
+
+  paymentChecks.forEach((checkbox) => {
+    checkbox.addEventListener("change", syncBulkSelection);
+  });
+
+  if (selectAllPayments) {
+    selectAllPayments.addEventListener("change", () => {
+      paymentChecks.forEach((checkbox) => {
+        if (!checkbox.disabled) checkbox.checked = selectAllPayments.checked;
+      });
+      syncBulkSelection();
+    });
+  }
+
+  document.querySelectorAll("tr.selectable-row").forEach((row) => {
+    row.addEventListener("click", (event) => {
+      if (event.target.closest("a, button, input, select, textarea, label, form")) return;
+      const checkbox = row.querySelector('input[name="line_ids"][form="bulkPaymentForm"]');
+      if (!checkbox || checkbox.disabled) return;
+      checkbox.checked = !checkbox.checked;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+
+  const bulkClear = document.getElementById("bulkClear");
+  if (bulkClear) {
+    bulkClear.addEventListener("click", () => {
+      paymentChecks.forEach((checkbox) => { checkbox.checked = false; });
+      syncBulkSelection();
+    });
+  }
+
+  syncBulkSelection();
+
+  // ── Single-item payment details modal ────────────────────────
   const payLineModal = new bootstrap.Modal(document.getElementById("payLineModal"));
   const payForm = document.getElementById("payForm");
 

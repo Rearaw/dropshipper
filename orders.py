@@ -829,14 +829,17 @@ def mark_supplier_payment(order_id, line_id):
         return redirect(url_for("orders.order_detail", order_id=order.id))
 
     action = request.form.get("action", "paid")
+    reference = (request.form.get("reference") or "").strip()
     if action == "unpaid":
         line.supplier_paid = False
         line.supplier_paid_at = None
         line.supplier_payment_reference = ""
     else:
+        if not line.supplier_paid:
+            line.supplier_paid_at = datetime.now()
         line.supplier_paid = True
-        line.supplier_paid_at = datetime.now()
-        line.supplier_payment_reference = (request.form.get("reference") or "").strip()
+        if reference:
+            line.supplier_payment_reference = reference
     db.session.commit()
 
     flash(
@@ -849,6 +852,84 @@ def mark_supplier_payment(order_id, line_id):
     if next_url.startswith("/") and not next_url.startswith("//"):
         return redirect(next_url)
     return redirect(url_for("orders.order_detail", order_id=order.id))
+
+
+# ══════════════════════════════════════════════════════════════
+# Supplier payment bulk actions
+# ══════════════════════════════════════════════════════════════
+
+@bp.route("/supplier-payments/bulk", methods=["POST"])
+@login_required
+def bulk_supplier_payments():
+    """Mark several supplier payments paid or unpaid in one action."""
+    line_ids = set()
+    for raw in request.form.getlist("line_ids"):
+        try:
+            line_ids.add(int(raw))
+        except (TypeError, ValueError):
+            continue
+
+    action = request.form.get("action", "paid")
+    if action not in ("paid", "unpaid"):
+        action = "paid"
+    reference = (request.form.get("reference") or "").strip()
+
+    def back():
+        next_url = request.form.get("next", "")
+        if next_url.startswith("/") and not next_url.startswith("//"):
+            return redirect(next_url)
+        return redirect(url_for("orders.supplier_payments"))
+
+    if not line_ids:
+        flash("Select at least one supplier payment first.", "warning")
+        return back()
+
+    query = (
+        OrderLine.query
+        .join(Order, OrderLine.order_id == Order.id)
+        .join(Approval, OrderLine.approval_id == Approval.id)
+        .filter(
+            OrderLine.id.in_(line_ids),
+            OrderLine.status == OrderLine.STATUS_APPROVED,
+            Approval.status == Approval.STATUS_ACTIVE,
+        )
+    )
+    if not current_user.is_admin:
+        query = query.filter(Order.created_by_id == current_user.id)
+
+    lines = query.all()
+    changed = 0
+    skipped = 0
+    now = datetime.now()
+    for line in lines:
+        if not (line.supplier_id or line.supplier_name):
+            skipped += 1
+            continue
+        if action == "unpaid":
+            line.supplier_paid = False
+            line.supplier_paid_at = None
+            line.supplier_payment_reference = ""
+        else:
+            if not line.supplier_paid:
+                line.supplier_paid_at = now
+            line.supplier_paid = True
+            if reference:
+                line.supplier_payment_reference = reference
+        changed += 1
+
+    skipped += len(line_ids) - len(lines)
+    db.session.commit()
+
+    if changed:
+        word = "paid" if action == "paid" else "unpaid"
+        flash(f"{changed} supplier payment(s) marked as {word}.", "success")
+    if skipped:
+        flash(
+            f"{skipped} selected item(s) were skipped because they are not approved, "
+            "have no supplier, or are not available to you.",
+            "warning",
+        )
+    return back()
 
 
 # ══════════════════════════════════════════════════════════════
