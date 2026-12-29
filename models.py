@@ -18,7 +18,7 @@ dealer/admin/cashier verifies availability directly with the supplier.
 """
 import os
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from flask import current_app
 from flask_login import UserMixin
@@ -328,7 +328,8 @@ class OrderLine(db.Model):
     supplier_name = db.Column(db.String(150), nullable=False, default="")
     supplier_payment_instructions = db.Column(db.Text, nullable=False, default="")
 
-    quantity = db.Column(db.Integer, nullable=False, default=1)
+    # Float so items can be sold in fractional amounts (for example 0.5).
+    quantity = db.Column(db.Float, nullable=False, default=1.0)
     cost_price = db.Column(db.Numeric(12, 2), nullable=False, default=zero)
     sale_price = db.Column(db.Numeric(12, 2), nullable=False, default=zero)
     line_cost = db.Column(db.Numeric(12, 2), nullable=False, default=zero)
@@ -353,12 +354,13 @@ class OrderLine(db.Model):
     supplier = db.relationship("Supplier", lazy=True)
 
     def recalc(self) -> None:
-        self.line_cost = (Decimal(str(self.cost_price)) * self.quantity).quantize(
-            Decimal("0.01")
-        )
-        self.line_total = (Decimal(str(self.sale_price)) * self.quantity).quantize(
-            Decimal("0.01")
-        )
+        quantity = Decimal(str(self.quantity if self.quantity is not None else 0))
+        self.line_cost = (
+            Decimal(str(self.cost_price)) * quantity
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        self.line_total = (
+            Decimal(str(self.sale_price)) * quantity
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         self.line_profit = self.line_total - self.line_cost
 
     @property

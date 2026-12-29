@@ -33,7 +33,7 @@
   <ul class="mb-0 mt-1 small">
     {% for entry in loss_items %}
     <li>
-      <strong>{{ entry.item }}</strong> · {{ entry.quantity }} unit(s) ·
+      <strong>{{ entry.item }}</strong> · {{ entry.quantity|quantity }} unit(s) ·
       cost {{ entry.cost_price|money }} / sale {{ entry.sale_price|money }} ·
       loss <strong>{{ entry.loss|money }}</strong>
     </li>
@@ -147,7 +147,7 @@
               {% for entry in by_supplier %}
               <tr>
                 <td>{{ entry.supplier }}</td>
-                <td class="text-center">{{ entry.quantity }}</td>
+                <td class="text-center">{{ entry.quantity|quantity }}</td>
                 <td class="text-end">{{ entry.cost|money }}</td>
                 <td class="text-end {{ 'text-danger' if entry.profit < 0 else 'text-success' }}">{{ entry.profit|money }}</td>
               </tr>

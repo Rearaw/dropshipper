@@ -9,6 +9,7 @@ from flask import abort, current_app, flash, url_for
 from flask_login import current_user, login_required
 
 CENTS = Decimal("0.01")
+QUANTITY_STEP = Decimal("0.001")
 
 
 class ValidationError(Exception):
@@ -60,6 +61,24 @@ def to_int(value, field: str = "Value", minimum: int = 0) -> int:
     if number < minimum:
         raise ValidationError(f"{field} must be at least {minimum}.")
     return number
+
+
+def to_quantity(value, field: str = "Quantity", default=None) -> float:
+    """Parse a positive quantity, allowing fractional amounts such as 0.5."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        if default is None:
+            raise ValidationError(f"{field} is required.")
+        value = default
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValidationError(f"{field} must be a number.")
+    if not number.is_finite():
+        raise ValidationError(f"{field} must be a number.")
+    number = number.quantize(QUANTITY_STEP, rounding=ROUND_HALF_UP)
+    if number <= 0:
+        raise ValidationError(f"{field} must be greater than 0.")
+    return float(number)
 
 
 # ── Permanent record identifiers ────────────────────────────
@@ -119,6 +138,21 @@ def money(value, symbol: str = None) -> str:
     except (InvalidOperation, ValueError):
         number = Decimal("0.00")
     return f"{prefix}{number:,.2f}"
+
+
+def quantity(value) -> str:
+    """Display a quantity without unnecessary trailing zeros (1, 0.5, 1.25)."""
+    try:
+        number = Decimal(str(value if value is not None else 0)).quantize(
+            QUANTITY_STEP, rounding=ROUND_HALF_UP
+        )
+    except (InvalidOperation, ValueError):
+        return "0"
+    if not number.is_finite():
+        return "0"
+    if number == number.to_integral_value():
+        return str(int(number))
+    return format(number.normalize(), "f")
 
 
 ORDER_STATUS_META = {

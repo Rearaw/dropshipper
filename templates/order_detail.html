@@ -187,7 +187,7 @@
                 </button>
               </form>
             </td>
-            <td class="text-center">{{ line.quantity }}</td>
+            <td class="text-center">{{ line.quantity|quantity }}</td>
             <td class="text-end">{{ line.cost_price|money }}</td>
             <td class="text-end">{{ line.sale_price|money }}</td>
             <td class="text-end fw-semibold">{{ line.line_total|money }}</td>
@@ -325,7 +325,7 @@
               {% if line.is_loss %}<span class="badge bg-danger ms-1">Loss</span>{% endif %}
             </td>
             <td>{{ line.supplier_label or '—' }}</td>
-            <td class="text-center">{{ line.quantity }}</td>
+            <td class="text-center">{{ line.quantity|quantity }}</td>
             <td class="text-end">{{ line.cost_price|money }}</td>
             <td class="text-end">{{ line.sale_price|money }}</td>
             <td class="text-end">{{ line.line_cost|money }}</td>

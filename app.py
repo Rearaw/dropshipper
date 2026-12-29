@@ -62,9 +62,10 @@ def create_app(config: dict = None) -> Flask:
     app.register_blueprint(admin_bp)
 
     # ── Jinja helpers ────────────────────────────────────────
-    from utils import line_status_meta, money, status_meta
+    from utils import line_status_meta, money, quantity, status_meta
 
     app.jinja_env.filters["money"] = money
+    app.jinja_env.filters["quantity"] = quantity
     app.jinja_env.globals["status_meta"] = status_meta
     app.jinja_env.globals["line_status_meta"] = line_status_meta
 

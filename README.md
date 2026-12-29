@@ -130,8 +130,8 @@ You can put these in a `.env` file; `python-dotenv` is installed.
    - Search saved items and add them to the order.
    - For a new item, click **New item**. As you type, suppliers already linked to similar
      saved items are suggested. Pick one, create a new supplier, or leave it blank.
-   - Adjust quantity, supplier cost and sale price per line. Any line selling below
-     supplier cost is highlighted and listed in a loss warning.
+   - Adjust quantity (whole or fractional, e.g. 0.5), supplier cost and sale price per
+     line. Any line selling below supplier cost is highlighted and listed in a loss warning.
    - Save the draft.
 5. On the order page:
    - Assign suppliers to any items that still need one.
@@ -162,8 +162,8 @@ USB-C phone charger,2,Acme Suppliers,500.00,750.00
 
 Each row becomes a line on a new draft order, which you can review and approve normally.
 Missing catalog items and suppliers are created automatically; existing catalog prices are
-not overwritten (the CSV values apply to that order line). If no quantity column is mapped,
-every row defaults to quantity 1.
+not overwritten (the CSV values apply to that order line). Quantities can be fractional
+(for example `0.5`). If no quantity column is mapped, every row defaults to quantity 1.
 
 ### Lifecycle
 

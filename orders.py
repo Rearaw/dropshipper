@@ -34,7 +34,7 @@ from models import (
 from pdfgen import generate_documents, generate_quote_pdf
 from utils import (
     ValidationError, can_manage_order, clean_name, new_number, normalize_name,
-    require_order_access, role_required, to_decimal, to_int,
+    require_order_access, role_required, to_decimal, to_int, to_quantity,
 )
 
 bp = Blueprint("orders", __name__)
@@ -81,14 +81,11 @@ def _csv_column(mapping_value, headers, aliases):
     return None
 
 
-def _parse_quantity(value) -> int:
+def _parse_quantity(value) -> float:
     raw = str(value or "").strip()
     if not raw:
-        return 1
-    number = to_decimal(_csv_number(raw), "Quantity")
-    if number < 1 or number != number.to_integral_value():
-        raise ValidationError("Quantity must be a whole number of at least 1.")
-    return int(number)
+        return 1.0
+    return to_quantity(_csv_number(raw), "Quantity")
 
 
 def _read_csv_upload(upload) -> str:
@@ -152,7 +149,7 @@ def _parse_payload(payload: dict) -> tuple:
         if item is None:
             raise ValidationError("One of the selected items no longer exists.")
 
-        quantity = to_int(entry.get("quantity"), "Quantity", minimum=1)
+        quantity = to_quantity(entry.get("quantity"), "Quantity")
         cost = to_decimal(entry.get("cost_price", item.cost_price), "Supplier cost")
         sale = to_decimal(
             entry.get("sale_price", item.last_sale_price if item.last_sale_price is not None else 0),

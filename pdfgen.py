@@ -27,6 +27,7 @@ from reportlab.platypus import (
 )
 
 from models import Approval, BusinessSetting, OrderLine
+from utils import quantity as format_quantity
 
 BRAND = colors.HexColor("#1f3b57")
 MUTED = colors.HexColor("#555555")
@@ -452,7 +453,7 @@ def generate_customer_receipt(approval: Approval, target) -> None:
             [
                 str(index),
                 Paragraph(_text(line.item_name), st["Cell"]),
-                str(line.quantity),
+                format_quantity(line.quantity),
                 _money(line.sale_price),
                 _money(line.line_total),
             ]
@@ -592,7 +593,7 @@ def _thermal_items(lines):
         rows.append(
             [
                 Paragraph(_text(line.item_name), st["TSmall"]),
-                str(line.quantity),
+                format_quantity(line.quantity),
                 _money(line.sale_price),
                 _money(line.line_total),
             ]
@@ -788,7 +789,7 @@ def generate_quote(order, target) -> None:
             [
                 str(index),
                 Paragraph(_text(line.item_name), st["Cell"]),
-                str(line.quantity),
+                format_quantity(line.quantity),
                 _money(line.sale_price),
                 _money(line.line_total),
             ]
@@ -1008,7 +1009,7 @@ def generate_supplier_report(approval: Approval, target) -> None:
             [
                 Paragraph(_text(item_label), st["Cell"]),
                 Paragraph(_text(supplier), st["Cell"]),
-                str(line.quantity),
+                format_quantity(line.quantity),
                 _money(line.cost_price),
                 Paragraph(f"<b>{status}</b><br/>{_text(details)}", st["CellSmall"]),
             ]
@@ -1025,7 +1026,7 @@ def generate_supplier_report(approval: Approval, target) -> None:
         rows.append(
             [
                 Paragraph(_text(item_label), st["Cell"]),
-                str(line.quantity),
+                format_quantity(line.quantity),
                 _money(line.cost_price),
                 _money(line.sale_price),
                 _money(line.line_cost),

@@ -73,6 +73,13 @@ function inputValue(value) {
   return Number(value || 0).toFixed(2);
 }
 
+function parseQuantity(value) {
+  const parsed = Number.parseFloat(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  const rounded = Math.round(parsed * 1000) / 1000;
+  return rounded > 0 ? rounded : null;
+}
+
 function supplierOptions(selectedId, includeCreate = false) {
   const selected = selectedId == null ? "" : String(selectedId);
   let html = `<option value="" ${selected === "" ? "selected" : ""}>— no supplier —</option>`;
@@ -120,7 +127,9 @@ function renderLines() {
           </td>
           <td>
             <input type="number" class="form-control form-control-sm text-center line-qty"
-                   min="1" step="1" value="${line.quantity}" data-idx="${index}" />
+                   min="0.001" step="0.001" inputmode="decimal"
+                   title="Whole or fractional quantity (for example 0.5)"
+                   value="${line.quantity}" data-idx="${index}" />
           </td>
           <td>
             <input type="number" class="form-control form-control-sm text-end line-cost"
@@ -216,7 +225,8 @@ linesBody.addEventListener("input", (event) => {
   if (!line) return;
 
   if (input.classList.contains("line-qty")) {
-    line.quantity = Math.max(1, Number.parseInt(input.value, 10) || 1);
+    const quantity = parseQuantity(input.value);
+    line.quantity = quantity == null ? 1 : quantity;
   } else if (input.classList.contains("line-cost")) {
     line.cost_price = numberOrZero(input.value);
   } else if (input.classList.contains("line-sale")) {
@@ -228,11 +238,18 @@ linesBody.addEventListener("input", (event) => {
 });
 
 linesBody.addEventListener("change", (event) => {
-  const select = event.target;
-  if (!select.classList.contains("line-supplier")) return;
-  const index = Number(select.dataset.idx);
+  const target = event.target;
+  const index = Number(target.dataset.idx);
+
+  if (target.classList.contains("line-qty")) {
+    const line = state.lines[index];
+    if (line) target.value = line.quantity;
+    return;
+  }
+
+  if (!target.classList.contains("line-supplier")) return;
   if (state.lines[index]) {
-    state.lines[index].supplier_id = select.value || "";
+    state.lines[index].supplier_id = target.value || "";
     updateMissingSupplierHint();
   }
 });
