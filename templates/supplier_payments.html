@@ -93,7 +93,10 @@
         </thead>
         <tbody>
           {% for line in lines %}
-          {% set instructions = line.supplier_payment_instructions or (line.supplier.payment_instructions if line.supplier else '') %}
+          {% set supplier = line.supplier %}
+          {% set instructions = line.supplier_payment_instructions or (supplier.payment_instructions if supplier else '') %}
+          {% set payment_modes = supplier.payment_methods if supplier else '' %}
+          {% set supplier_contact = supplier.contact_summary if supplier else '' %}
           {% set can_pay_supplier = line.supplier_id or line.supplier_name %}
           <tr class="selectable-row" data-line-id="{{ line.id }}" data-line-cost="{{ line.line_cost }}">
             <td>
@@ -146,6 +149,8 @@
                       data-qty="{{ line.quantity|quantity }}"
                       data-cost="{{ line.line_cost }}"
                       data-instructions="{{ instructions }}"
+                      data-payment-modes="{{ payment_modes }}"
+                      data-contact="{{ supplier_contact }}"
                       data-paid="{{ '1' if line.supplier_paid else '0' }}"
                       data-paid-at="{{ line.supplier_paid_at|dt('%Y-%m-%d %H:%M') if line.supplier_paid_at else '' }}"
                       data-reference="{{ line.supplier_payment_reference }}"
@@ -212,6 +217,8 @@
       <div class="modal-body">
         <table class="table table-sm mb-3">
           <tr><td class="text-muted">Supplier</td><td id="paySupplier" class="fw-semibold"></td></tr>
+          <tr><td class="text-muted">Contact</td><td id="payContact"></td></tr>
+          <tr><td class="text-muted">Payment modes</td><td id="payModes"></td></tr>
           <tr><td class="text-muted">Order</td><td id="payOrder" class="font-monospace"></td></tr>
           <tr><td class="text-muted">Customer receipt</td><td id="payReceipt" class="font-monospace"></td></tr>
           <tr><td class="text-muted">Quantity</td><td id="payQty"></td></tr>
@@ -219,7 +226,7 @@
           <tr><td class="text-muted">Status</td><td id="payStatus"></td></tr>
         </table>
 
-        <div class="fw-semibold small mb-1"><i class="bi bi-credit-card me-1"></i>Supplier payment instructions</div>
+        <div class="fw-semibold small mb-1"><i class="bi bi-credit-card me-1"></i>Supplier payment details / instructions</div>
         <div id="payInstructions" class="border rounded bg-light p-2 small mb-3" style="white-space: pre-line;"></div>
 
         <form method="post" id="payForm">
@@ -328,6 +335,8 @@
       const data = button.dataset;
       document.getElementById("payItemName").textContent = data.item;
       document.getElementById("paySupplier").textContent = data.supplier;
+      document.getElementById("payContact").textContent = data.contact || "—";
+      document.getElementById("payModes").textContent = data.paymentModes || "—";
       document.getElementById("payOrder").textContent = data.orderNumber;
       document.getElementById("payReceipt").textContent = data.receipt || "—";
       document.getElementById("payQty").textContent = data.qty;

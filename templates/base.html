@@ -21,7 +21,12 @@
   <nav class="navbar navbar-expand-xl navbar-dark bg-dark shadow-sm">
     <div class="container-fluid">
       <a class="navbar-brand fw-bold" href="{{ url_for('orders.index') }}">
-        <i class="bi bi-box-seam me-2"></i>{{ business_name }}
+        <span class="d-inline-flex align-items-center">
+          <i class="bi bi-box-seam me-2"></i>{{ business_name }}
+        </span>
+        {% if business_tagline %}
+          <small class="brand-tagline d-block">{{ business_tagline }}</small>
+        {% endif %}
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
         <span class="navbar-toggler-icon"></span>
@@ -41,7 +46,7 @@
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link {% if request.endpoint == 'catalog.items_page' %}active{% endif %}"
+            <a class="nav-link {% if request.endpoint in ['catalog.items_page', 'catalog.item_records'] %}active{% endif %}"
                href="{{ url_for('catalog.items_page') }}">
               <i class="bi bi-boxes me-1"></i>Catalog
             </a>

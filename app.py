@@ -76,6 +76,7 @@ def create_app(config: dict = None) -> Flask:
         setting = db.session.get(BusinessSetting, 1)
         return {
             "business_name": setting.business_name if setting else "SimPOS",
+            "business_tagline": setting.tagline if setting else "",
             "currency_symbol": app.config["CURRENCY_SYMBOL"],
         }
 
@@ -98,7 +99,7 @@ def create_app(config: dict = None) -> Flask:
 
 def _ensure_schema() -> None:
     """
-    Add settings columns introduced after the first release.
+    Add columns introduced after the first release.
 
     The app intentionally keeps a tiny, dependency-free upgrade path for
     SQLite/Termux instead of requiring a migration command on the phone.
@@ -106,26 +107,37 @@ def _ensure_schema() -> None:
     from sqlalchemy import inspect, text
 
     inspector = inspect(db.engine)
-    if "business_setting" not in inspector.get_table_names():
-        return
-
-    existing = {column["name"] for column in inspector.get_columns("business_setting")}
+    tables = set(inspector.get_table_names())
     additions = {
-        "address": "TEXT NOT NULL DEFAULT ''",
-        "phone": "VARCHAR(50) NOT NULL DEFAULT ''",
-        "email": "VARCHAR(120) NOT NULL DEFAULT ''",
-        "website": "VARCHAR(120) NOT NULL DEFAULT ''",
-        "kra_pin": "VARCHAR(50) NOT NULL DEFAULT ''",
-        "vat_number": "VARCHAR(50) NOT NULL DEFAULT ''",
-        "logo_filename": "VARCHAR(255) NOT NULL DEFAULT ''",
-        "receipt_footer": "TEXT NOT NULL DEFAULT ''",
+        "business_setting": {
+            "address": "TEXT NOT NULL DEFAULT ''",
+            "phone": "VARCHAR(50) NOT NULL DEFAULT ''",
+            "email": "VARCHAR(120) NOT NULL DEFAULT ''",
+            "website": "VARCHAR(120) NOT NULL DEFAULT ''",
+            "kra_pin": "VARCHAR(50) NOT NULL DEFAULT ''",
+            "vat_number": "VARCHAR(50) NOT NULL DEFAULT ''",
+            "logo_filename": "VARCHAR(255) NOT NULL DEFAULT ''",
+            "receipt_footer": "TEXT NOT NULL DEFAULT ''",
+            "tagline": "VARCHAR(200) NOT NULL DEFAULT ''",
+        },
+        "supplier": {
+            "category": "VARCHAR(150) NOT NULL DEFAULT ''",
+            "contact_person": "VARCHAR(120) NOT NULL DEFAULT ''",
+            "phone": "VARCHAR(50) NOT NULL DEFAULT ''",
+            "email": "VARCHAR(120) NOT NULL DEFAULT ''",
+            "payment_methods": "VARCHAR(200) NOT NULL DEFAULT ''",
+        },
     }
-    for column, ddl in additions.items():
-        if column in existing:
+    for table, columns in additions.items():
+        if table not in tables:
             continue
-        db.session.execute(
-            text(f"ALTER TABLE business_setting ADD COLUMN {column} {ddl}")
-        )
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        for column, ddl in columns.items():
+            if column in existing:
+                continue
+            db.session.execute(
+                text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+            )
     db.session.commit()
 
 

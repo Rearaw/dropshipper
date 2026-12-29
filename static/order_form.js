@@ -58,6 +58,11 @@ const niSimilar = document.getElementById("niSimilar");
 const supplierSuggestNote = document.getElementById("supplierSuggestNote");
 const newSupplierFields = document.getElementById("newSupplierFields");
 const niNewSupplierName = document.getElementById("niNewSupplierName");
+const niNewSupplierCategory = document.getElementById("niNewSupplierCategory");
+const niNewSupplierContact = document.getElementById("niNewSupplierContact");
+const niNewSupplierPhone = document.getElementById("niNewSupplierPhone");
+const niNewSupplierEmail = document.getElementById("niNewSupplierEmail");
+const niNewSupplierModes = document.getElementById("niNewSupplierModes");
 const niNewSupplierPay = document.getElementById("niNewSupplierPay");
 const btnQuickSupplier = document.getElementById("btnQuickSupplier");
 const btnSaveNewItem = document.getElementById("btnSaveNewItem");
@@ -388,6 +393,11 @@ function resetNewItemForm() {
   niSupplier.innerHTML = supplierOptions("", true);
   newSupplierFields.classList.add("d-none");
   niNewSupplierName.value = "";
+  niNewSupplierCategory.value = "";
+  niNewSupplierContact.value = "";
+  niNewSupplierPhone.value = "";
+  niNewSupplierEmail.value = "";
+  niNewSupplierModes.value = "";
   niNewSupplierPay.value = "";
   supplierSuggestNote.textContent = "";
   niSimilar.innerHTML = `<div class="text-muted p-2">Type an item name to see suggestions.</div>`;
@@ -502,6 +512,11 @@ async function quickCreateSupplier() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       name,
+      category: niNewSupplierCategory.value.trim(),
+      contact_person: niNewSupplierContact.value.trim(),
+      phone: niNewSupplierPhone.value.trim(),
+      email: niNewSupplierEmail.value.trim(),
+      payment_methods: niNewSupplierModes.value.trim(),
       payment_instructions: niNewSupplierPay.value.trim(),
     }),
   });
@@ -513,6 +528,11 @@ async function quickCreateSupplier() {
 
   niSupplier.innerHTML = supplierOptions(String(data.supplier.id), true);
   niNewSupplierName.value = "";
+  niNewSupplierCategory.value = "";
+  niNewSupplierContact.value = "";
+  niNewSupplierPhone.value = "";
+  niNewSupplierEmail.value = "";
+  niNewSupplierModes.value = "";
   niNewSupplierPay.value = "";
   newSupplierFields.classList.add("d-none");
   renderLines();

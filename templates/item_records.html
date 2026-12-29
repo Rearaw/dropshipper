@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}{{ item.name }} – Item records – SimPOS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <h4 class="mb-0"><i class="bi bi-clock-history me-2"></i>{{ item.name }}</h4>
+      {% if item.is_loss %}
+        <span class="badge bg-danger">Loss</span>
+      {% endif %}
+      {% if not item.supplier %}
+        <span class="badge bg-warning text-dark">No supplier</span>
+      {% endif %}
+    </div>
+    <p class="text-muted small mb-0">
+      Item sales history.
+      {% if current_user.is_admin %}All orders.{% else %}Showing records from your orders only.{% endif %}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('catalog.items_page') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Catalog
+    </a>
+    <a href="{{ url_for('catalog.suppliers_page') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-truck me-1"></i>Suppliers
+    </a>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <div class="row g-3 small">
+      <div class="col-lg-5">
+        <div class="text-muted mb-1">Supplier</div>
+        {% if item.supplier %}
+          <div class="fw-semibold">{{ item.supplier.name }}</div>
+          {% if item.supplier.category %}
+            <div><span class="text-muted">Category:</span> {{ item.supplier.category }}</div>
+          {% endif %}
+          {% if item.supplier.contact_summary %}
+            <div><span class="text-muted">Contacts:</span> {{ item.supplier.contact_summary }}</div>
+          {% endif %}
+          {% if item.supplier.payment_methods %}
+            <div><span class="text-muted">Payment modes:</span> {{ item.supplier.payment_methods }}</div>
+          {% endif %}
+          {% if item.supplier.payment_instructions %}
+            <div class="text-muted">{{ item.supplier.payment_instructions }}</div>
+          {% endif %}
+        {% else %}
+          <span class="badge bg-warning text-dark">Not linked to a supplier</span>
+        {% endif %}
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="text-muted">Buying price</div>
+        <div class="fw-semibold">{{ item.cost_price|money }}</div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="text-muted">Last sale price</div>
+        <div class="fw-semibold">
+          {% if item.last_sale_price is not none %}{{ item.last_sale_price|money }}{% else %}—{% endif %}
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="text-muted">Last sold</div>
+        <div class="fw-semibold">{{ last_sold|dt if last_sold else 'Never' }}</div>
+      </div>
+      <div class="col-6 col-lg-1">
+        <div class="text-muted">Catalog</div>
+        <div class="fw-semibold">#{{ item.id }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Units sold</div>
+      <div class="fs-5 fw-bold">{{ units_sold|quantity }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Sold orders</div>
+      <div class="fs-5 fw-bold">{{ order_count }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Line revenue</div>
+      <div class="fs-5 fw-bold">{{ revenue|money }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Supplier cost</div>
+      <div class="fs-5 fw-bold">{{ cost|money }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Line profit</div>
+      <div class="fs-5 fw-bold {{ 'text-danger' if profit < 0 else 'text-success' }}">{{ profit|money }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-xl-2">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Average / unit</div>
+      <div class="fs-5 fw-bold">{{ average_sale|money }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="alert alert-light border small py-2">
+  <i class="bi bi-info-circle me-1"></i>
+  Summary cards count active paid sales only. Profit is line profit before order-level discounts and shipping.
+</div>
+
+<ul class="nav nav-pills mb-3">
+  {% for key, meta in views.items() %}
+  <li class="nav-item">
+    <a class="nav-link {% if view == key %}active{% endif %}"
+       href="{{ url_for('catalog.item_records', item_id=item.id, view=key) }}">
+      {{ meta.label }} <span class="badge bg-secondary ms-1">{{ meta.count }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-dark text-white fw-semibold d-flex justify-content-between">
+    <span>
+      <i class="bi bi-list-ul me-1"></i>
+      {% if view == 'sold' %}Sold records{% elif view == 'pending' %}Pending records{% else %}All records{% endif %}
+    </span>
+    <span class="badge bg-light text-dark">{{ pagination.total }}</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Order / receipt</th>
+            <th>Customer</th>
+            <th class="text-center">Qty</th>
+            <th class="text-end">Sale / unit</th>
+            <th class="text-end">Revenue</th>
+            <th class="text-end">Cost</th>
+            <th class="text-end">Profit</th>
+            <th>Sold by</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in records %}
+          {% set order = line.order %}
+          {% set is_active_sale = line.status == 'approved' and line.approval and line.approval.status == 'active' %}
+          <tr class="{% if is_active_sale and line.is_loss %}table-danger{% endif %}">
+            <td class="small text-nowrap">
+              {% if is_active_sale and line.approval %}
+                {{ line.approval.approved_at|dt('%Y-%m-%d %H:%M') }}
+              {% else %}
+                {{ order.created_at|dt('%Y-%m-%d %H:%M') }}
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('orders.order_detail', order_id=order.id) }}"
+                 class="font-monospace fw-semibold text-decoration-none">{{ order.order_number }}</a>
+              {% if is_active_sale and line.approval %}
+                <div class="small text-muted font-monospace">{{ line.approval.receipt_number }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {{ order.customer_name or 'Walk-in' }}
+              {% if order.customer_phone %}
+                <div class="small text-muted">{{ order.customer_phone }}</div>
+              {% endif %}
+            </td>
+            <td class="text-center">{{ line.quantity|quantity }}</td>
+            <td class="text-end">{{ line.sale_price|money }}</td>
+            <td class="text-end fw-semibold">{{ line.line_total|money }}</td>
+            <td class="text-end">{{ line.line_cost|money }}</td>
+            <td class="text-end fw-semibold {{ 'text-danger' if line.is_loss else 'text-success' }}">
+              {{ line.line_profit|money }}
+            </td>
+            <td class="small">
+              {{ order.created_by.full_name or order.created_by.username if order.created_by else '—' }}
+            </td>
+            <td>
+              {% if is_active_sale %}
+                <span class="badge bg-success">Sold</span>
+                {% if line.is_loss %}<span class="badge bg-danger ms-1">Loss</span>{% endif %}
+              {% else %}
+                <span class="badge bg-warning text-dark">Pending</span>
+                {% set order_meta = status_meta(order.status) %}
+                <div class="small text-muted">{{ order_meta.label }}</div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="10" class="text-center text-muted py-5">
+              {% if view == 'sold' %}
+                This item has no active sales yet.
+              {% elif view == 'pending' %}
+                This item is not on any pending orders.
+              {% else %}
+                No records found for this item.
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <small class="text-muted">
+      Page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} record(s)
+    </small>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('catalog.item_records', item_id=item.id, view=view, page=pagination.prev_num or 1) }}">Prev</a>
+      </li>
+      {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+        {% if p %}
+          <li class="page-item {% if p == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('catalog.item_records', item_id=item.id, view=view, page=p) }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('catalog.item_records', item_id=item.id, view=view, page=pagination.next_num or pagination.pages) }}">Next</a>
+      </li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

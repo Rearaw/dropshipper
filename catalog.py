@@ -9,16 +9,17 @@ import csv
 import io
 import re
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 
 from flask import (
     Blueprint, Response, abort, flash, jsonify, redirect, render_template, request,
     url_for,
 )
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sqlalchemy import or_
 
 from extensions import db
-from models import Item, OrderLine, Supplier
+from models import Approval, Item, Order, OrderLine, Supplier
 from utils import (
     ValidationError, clean_name, normalize_name, role_required, to_decimal,
     to_optional_decimal,
@@ -47,6 +48,11 @@ def _supplier_json(supplier: Supplier) -> dict:
     return {
         "id": supplier.id,
         "name": supplier.name,
+        "category": supplier.category,
+        "contact_person": supplier.contact_person,
+        "phone": supplier.phone,
+        "email": supplier.email,
+        "payment_methods": supplier.payment_methods,
         "payment_instructions": supplier.payment_instructions,
     }
 
@@ -94,7 +100,17 @@ def save_item(item, *, name, supplier_id, cost_price, last_sale_price) -> Item:
     return item
 
 
-def save_supplier(supplier, *, name, payment_instructions) -> Supplier:
+def save_supplier(
+    supplier,
+    *,
+    name,
+    payment_instructions,
+    category="",
+    contact_person="",
+    phone="",
+    email="",
+    payment_methods="",
+) -> Supplier:
     display_name = clean_name(name)
     if not display_name:
         raise ValidationError("Supplier name is required.")
@@ -112,6 +128,11 @@ def save_supplier(supplier, *, name, payment_instructions) -> Supplier:
         db.session.add(supplier)
     supplier.name = display_name
     supplier.normalized_name = normalized
+    supplier.category = clean_name(category)
+    supplier.contact_person = clean_name(contact_person)
+    supplier.phone = clean_name(phone)
+    supplier.email = clean_name(email)
+    supplier.payment_methods = clean_name(payment_methods)
     supplier.payment_instructions = (payment_instructions or "").strip()
     db.session.commit()
     return supplier
@@ -127,6 +148,95 @@ def items_page():
     items = Item.query.order_by(Item.name).all()
     suppliers = Supplier.query.order_by(Supplier.name).all()
     return render_template("items.html", items=items, suppliers=suppliers)
+
+
+@bp.route("/catalog/items/<int:item_id>/records")
+@login_required
+def item_records(item_id):
+    item = db.session.get(Item, item_id)
+    if item is None:
+        abort(404)
+
+    view = request.args.get("view", "sold")
+    if view not in ("sold", "pending", "all"):
+        view = "sold"
+
+    base_query = (
+        OrderLine.query
+        .join(Order, OrderLine.order_id == Order.id)
+        .filter(OrderLine.item_id == item.id)
+    )
+    if not current_user.is_admin:
+        base_query = base_query.filter(Order.created_by_id == current_user.id)
+
+    sold_query = (
+        base_query
+        .join(Approval, OrderLine.approval_id == Approval.id)
+        .filter(
+            OrderLine.status == OrderLine.STATUS_APPROVED,
+            Approval.status == Approval.STATUS_ACTIVE,
+        )
+    )
+    sold_lines = (
+        sold_query
+        .order_by(Approval.approved_at.desc(), OrderLine.id.desc())
+        .all()
+    )
+
+    units_sold = sum(
+        (Decimal(str(line.quantity or 0)) for line in sold_lines),
+        Decimal("0"),
+    )
+    revenue = sum((line.line_total for line in sold_lines), Decimal("0.00"))
+    cost = sum((line.line_cost for line in sold_lines), Decimal("0.00"))
+    profit = sum((line.line_profit for line in sold_lines), Decimal("0.00"))
+    average_sale = (
+        (revenue / units_sold).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if units_sold
+        else Decimal("0.00")
+    )
+    order_count = len({line.order_id for line in sold_lines})
+    last_sold = max(
+        (line.approval.approved_at for line in sold_lines if line.approval),
+        default=None,
+    )
+
+    pending_filter = (
+        OrderLine.status == OrderLine.STATUS_PENDING,
+        Order.status != Order.STATUS_CANCELLED,
+    )
+    if view == "sold":
+        list_query = sold_query
+    elif view == "pending":
+        list_query = base_query.filter(*pending_filter)
+    else:
+        list_query = base_query.filter(OrderLine.status != OrderLine.STATUS_CANCELLED)
+
+    page = request.args.get("page", 1, type=int)
+    pagination = list_query.order_by(OrderLine.id.desc()).paginate(
+        page=page, per_page=25, error_out=False
+    )
+    pending_count = base_query.filter(*pending_filter).count()
+    views = {
+        "sold": {"label": "Sold", "count": len(sold_lines)},
+        "pending": {"label": "Pending", "count": pending_count},
+        "all": {"label": "All records", "count": len(sold_lines) + pending_count},
+    }
+    return render_template(
+        "item_records.html",
+        item=item,
+        records=pagination.items,
+        pagination=pagination,
+        view=view,
+        views=views,
+        units_sold=units_sold,
+        revenue=revenue,
+        cost=cost,
+        profit=profit,
+        average_sale=average_sale,
+        order_count=order_count,
+        last_sold=last_sold,
+    )
 
 
 # ── CSV export ──────────────────────────────────────────────
@@ -229,6 +339,11 @@ def save_supplier_form():
         saved = save_supplier(
             supplier,
             name=request.form.get("name"),
+            category=request.form.get("category"),
+            contact_person=request.form.get("contact_person"),
+            phone=request.form.get("phone"),
+            email=request.form.get("email"),
+            payment_methods=request.form.get("payment_methods"),
             payment_instructions=request.form.get("payment_instructions"),
         )
         flash(f"Supplier '{saved.name}' saved.", "success")
@@ -305,6 +420,11 @@ def api_create_supplier():
         supplier = save_supplier(
             None,
             name=data.get("name"),
+            category=data.get("category"),
+            contact_person=data.get("contact_person"),
+            phone=data.get("phone"),
+            email=data.get("email"),
+            payment_methods=data.get("payment_methods"),
             payment_instructions=data.get("payment_instructions"),
         )
     except ValidationError as exc:

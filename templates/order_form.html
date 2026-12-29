@@ -161,8 +161,30 @@
               <div class="fw-semibold small mb-2"><i class="bi bi-truck me-1"></i>Create supplier</div>
               <input type="text" id="niNewSupplierName" class="form-control form-control-sm mb-2"
                      placeholder="Supplier name" />
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <input type="text" id="niNewSupplierCategory" class="form-control form-control-sm"
+                         placeholder="Category / what they supply" />
+                </div>
+                <div class="col-6">
+                  <input type="text" id="niNewSupplierModes" class="form-control form-control-sm"
+                         placeholder="Payment modes (M-Pesa, bank, cash)" />
+                </div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <input type="text" id="niNewSupplierContact" class="form-control form-control-sm"
+                         placeholder="Contact person" />
+                </div>
+                <div class="col-6">
+                  <input type="text" id="niNewSupplierPhone" class="form-control form-control-sm"
+                         placeholder="Phone" />
+                </div>
+              </div>
+              <input type="email" id="niNewSupplierEmail" class="form-control form-control-sm mb-2"
+                     placeholder="Email" />
               <textarea id="niNewSupplierPay" class="form-control form-control-sm mb-2" rows="2"
-                        placeholder="Payment instructions (bank / mobile money / etc.)"></textarea>
+                        placeholder="Payment details / instructions (M-Pesa number, bank account, etc.)"></textarea>
               <button type="button" class="btn btn-sm btn-outline-primary" id="btnQuickSupplier">
                 <i class="bi bi-plus-lg me-1"></i>Save supplier
               </button>

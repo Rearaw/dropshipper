@@ -6,7 +6,10 @@
   <div class="card-body p-4">
     <div class="text-center mb-4">
       <div class="display-5 text-primary mb-2"><i class="bi bi-box-seam"></i></div>
-      <h4 class="mb-1">SimPOS</h4>
+      <h4 class="mb-1">{{ business_name }}</h4>
+      {% if business_tagline %}
+        <p class="text-primary fw-semibold small mb-1">{{ business_tagline }}</p>
+      {% endif %}
       <p class="text-muted small mb-0">Dropshipping orders, receipts &amp; dealer profit reports</p>
     </div>
 

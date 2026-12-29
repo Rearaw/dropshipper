@@ -85,6 +85,15 @@ def _styles():
         spaceAfter=1,
     ))
     styles.add(ParagraphStyle(
+        name="BizTagline",
+        parent=styles["Normal"],
+        fontName="Helvetica-Oblique",
+        fontSize=8.8,
+        leading=11,
+        textColor=BRAND,
+        spaceAfter=2,
+    ))
+    styles.add(ParagraphStyle(
         name="BizContact",
         parent=styles["Normal"],
         fontSize=7.8,
@@ -164,6 +173,15 @@ def _styles():
         fontSize=10.5,
         leading=12,
         alignment=1,
+    ))
+    styles.add(ParagraphStyle(
+        name="TTagline",
+        parent=styles["Normal"],
+        fontName="Helvetica-Oblique",
+        fontSize=6.4,
+        leading=7.8,
+        alignment=1,
+        textColor=BRAND,
     ))
     styles.add(ParagraphStyle(
         name="TContact",
@@ -281,6 +299,8 @@ def _business_header(settings, title: str, reference: str = ""):
     logo_cell = logo if logo is not None else ""
 
     info_rows = [[Paragraph(_text(settings.business_name or "My Business"), st["BizName"])]]
+    if settings.tagline:
+        info_rows.append([Paragraph(_text(settings.tagline), st["BizTagline"])])
     contact_html = "<br/>".join(_text(line) for line in settings.contact_lines)
     if contact_html:
         info_rows.append([Paragraph(contact_html, st["BizContact"])])
@@ -567,6 +587,8 @@ def _thermal_header(settings, title: str, reference: str = ""):
         ]))
         story.append(row)
     story.append(Paragraph(_text(settings.business_name or "My Business"), st["TName"]))
+    if settings.tagline:
+        story.append(Paragraph(_text(settings.tagline), st["TTagline"]))
     for line in settings.contact_lines:
         story.append(Paragraph(_text(line), st["TContact"]))
     story.append(Spacer(1, 3))
@@ -996,11 +1018,22 @@ def generate_supplier_report(approval: Approval, target) -> None:
     rows = [["Item", "Supplier", "Qty", "Unit cost", "Supplier payment details / status"]]
     for line in lines:
         supplier = line.supplier.name if line.supplier else (line.supplier_name or "- no supplier -")
+        detail_parts = []
+        if line.supplier:
+            if line.supplier.category:
+                detail_parts.append(f"Category: {line.supplier.category}")
+            if line.supplier.contact_summary:
+                detail_parts.append(f"Contact: {line.supplier.contact_summary}")
+            if line.supplier.payment_methods:
+                detail_parts.append(f"Payment modes: {line.supplier.payment_methods}")
         details = (line.supplier_payment_instructions or "").strip()
         if not details and line.supplier:
             details = (line.supplier.payment_instructions or "").strip()
-        if not details:
-            details = "No payment instructions recorded."
+        if details:
+            detail_parts.append(details)
+        elif not (line.supplier and line.supplier.payment_methods):
+            detail_parts.append("No payment instructions recorded.")
+        details_html = "<br/>".join(_text(part) for part in detail_parts)
         status = "PAID" if line.supplier_paid else "UNPAID"
         if line.supplier_paid and line.supplier_payment_reference:
             status += f" (ref: {line.supplier_payment_reference})"
@@ -1011,7 +1044,7 @@ def generate_supplier_report(approval: Approval, target) -> None:
                 Paragraph(_text(supplier), st["Cell"]),
                 format_quantity(line.quantity),
                 _money(line.cost_price),
-                Paragraph(f"<b>{status}</b><br/>{_text(details)}", st["CellSmall"]),
+                Paragraph(f"<b>{status}</b><br/>{details_html}", st["CellSmall"]),
             ]
         )
     story.append(

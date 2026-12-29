@@ -101,6 +101,7 @@ class BusinessSetting(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     business_name = db.Column(db.String(150), nullable=False, default="My Business")
+    tagline = db.Column(db.String(200), nullable=False, default="")
     payment_instructions = db.Column(db.Text, nullable=False, default="")
     address = db.Column(db.Text, nullable=False, default="")
     phone = db.Column(db.String(50), nullable=False, default="")
@@ -165,15 +166,45 @@ class Supplier(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(150), nullable=False)
     normalized_name = db.Column(db.String(150), unique=True, nullable=False)
+    category = db.Column(db.String(150), nullable=False, default="")
+    contact_person = db.Column(db.String(120), nullable=False, default="")
+    phone = db.Column(db.String(50), nullable=False, default="")
+    email = db.Column(db.String(120), nullable=False, default="")
+    payment_methods = db.Column(db.String(200), nullable=False, default="")
     payment_instructions = db.Column(db.Text, nullable=False, default="")
     created_at = db.Column(db.DateTime, nullable=False, default=now)
 
     items = db.relationship("Item", back_populates="supplier", lazy=True)
 
+    @property
+    def contact_lines(self) -> list:
+        lines = []
+        if self.contact_person:
+            lines.append(self.contact_person)
+        if self.phone:
+            lines.append(self.phone)
+        if self.email:
+            lines.append(self.email)
+        return lines
+
+    @property
+    def contact_summary(self) -> str:
+        return " · ".join(self.contact_lines)
+
+    @property
+    def payment_summary(self) -> str:
+        bits = [value for value in (self.payment_methods, self.payment_instructions) if value]
+        return " · ".join(bits)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
             "name": self.name,
+            "category": self.category,
+            "contact_person": self.contact_person,
+            "phone": self.phone,
+            "email": self.email,
+            "payment_methods": self.payment_methods,
             "payment_instructions": self.payment_instructions,
         }
 

@@ -6,8 +6,8 @@
   <div>
     <h4 class="mb-1"><i class="bi bi-truck me-2"></i>Suppliers</h4>
     <p class="text-muted small mb-0">
-      Supplier payment instructions are printed on the internal dealer report and used on the
-      supplier payments page.
+      Keep supplier contacts, what they supply, payment modes and payment instructions in one
+      place. Payment details are also used on the supplier payments page and internal dealer report.
     </p>
   </div>
   <a href="{{ url_for('catalog.items_page') }}" class="btn btn-outline-secondary btn-sm">
@@ -25,13 +25,42 @@
         <label class="form-label small mb-1">Supplier name *</label>
         <input type="text" name="name" class="form-control form-control-sm" required />
       </div>
-      <div class="col-md-7">
-        <label class="form-label small mb-1">Payment instructions</label>
-        <input type="text" name="payment_instructions" class="form-control form-control-sm"
-               placeholder="Bank account, mobile money number, PayPal email…" />
+      <div class="col-md-4">
+        <label class="form-label small mb-1">Category / what they supply</label>
+        <input type="text" name="category" class="form-control form-control-sm"
+               placeholder="e.g. Phone accessories, electronics" />
       </div>
-      <div class="col-md-1 d-grid">
-        <button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check-lg"></i></button>
+      <div class="col-md-4">
+        <label class="form-label small mb-1">Contact person</label>
+        <input type="text" name="contact_person" class="form-control form-control-sm"
+               placeholder="e.g. Jane Wanjiku" />
+      </div>
+
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Phone</label>
+        <input type="text" name="phone" class="form-control form-control-sm"
+               placeholder="+254 700 000 000" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Email</label>
+        <input type="email" name="email" class="form-control form-control-sm"
+               placeholder="orders@supplier.com" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Payment modes</label>
+        <input type="text" name="payment_methods" class="form-control form-control-sm"
+               placeholder="M-Pesa, bank transfer, cash" />
+      </div>
+      <div class="col-md-3 d-grid">
+        <button class="btn btn-sm btn-success" type="submit">
+          <i class="bi bi-check-lg me-1"></i>Save supplier
+        </button>
+      </div>
+
+      <div class="col-12">
+        <label class="form-label small mb-1">Payment details / instructions</label>
+        <input type="text" name="payment_instructions" class="form-control form-control-sm"
+               placeholder="M-Pesa number, bank account, account name, PayPal email, etc." />
       </div>
     </form>
   </div>
@@ -48,7 +77,8 @@
         <thead class="table-light">
           <tr>
             <th>Supplier</th>
-            <th>Payment instructions</th>
+            <th>Contacts</th>
+            <th>Payment modes &amp; details</th>
             <th class="text-center">Items</th>
             <th class="text-end">Actions</th>
           </tr>
@@ -56,13 +86,47 @@
         <tbody>
           {% for supplier in suppliers %}
           <tr>
-            <td class="fw-semibold">{{ supplier.name }}</td>
-            <td class="small text-muted">{{ supplier.payment_instructions or '—' }}</td>
+            <td class="fw-semibold">
+              {{ supplier.name }}
+              {% if supplier.category %}
+                <div class="small text-muted fw-normal">{{ supplier.category }}</div>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if supplier.contact_person %}
+                <div><i class="bi bi-person me-1 text-muted"></i>{{ supplier.contact_person }}</div>
+              {% endif %}
+              {% if supplier.phone %}
+                <div><i class="bi bi-telephone me-1 text-muted"></i>{{ supplier.phone }}</div>
+              {% endif %}
+              {% if supplier.email %}
+                <div><i class="bi bi-envelope me-1 text-muted"></i>{{ supplier.email }}</div>
+              {% endif %}
+              {% if not supplier.contact_lines %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if supplier.payment_methods %}
+                <div class="fw-semibold">{{ supplier.payment_methods }}</div>
+              {% endif %}
+              {% if supplier.payment_instructions %}
+                <div class="text-muted">{{ supplier.payment_instructions }}</div>
+              {% endif %}
+              {% if not supplier.payment_summary %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
             <td class="text-center">{{ supplier.items|length }}</td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <button type="button" class="btn btn-sm btn-outline-primary btn-edit-supplier"
                       data-id="{{ supplier.id }}"
                       data-name="{{ supplier.name }}"
+                      data-category="{{ supplier.category }}"
+                      data-contact="{{ supplier.contact_person }}"
+                      data-phone="{{ supplier.phone }}"
+                      data-email="{{ supplier.email }}"
+                      data-modes="{{ supplier.payment_methods }}"
                       data-payment="{{ supplier.payment_instructions }}">
                 <i class="bi bi-pencil"></i>
               </button>
@@ -76,7 +140,7 @@
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="4" class="text-center text-muted py-5">No suppliers yet.</td></tr>
+          <tr><td colspan="5" class="text-center text-muted py-5">No suppliers yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -86,7 +150,7 @@
 
 <!-- Edit modal -->
 <div class="modal fade" id="editSupplierModal" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <form method="post" action="{{ url_for('catalog.save_supplier_form') }}" class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>Edit supplier</h5>
@@ -94,13 +158,37 @@
       </div>
       <div class="modal-body">
         <input type="hidden" name="supplier_id" id="esId" />
-        <div class="mb-2">
-          <label class="form-label small mb-1">Supplier name *</label>
-          <input type="text" name="name" id="esName" class="form-control" required />
-        </div>
-        <div>
-          <label class="form-label small mb-1">Payment instructions</label>
-          <textarea name="payment_instructions" id="esPayment" class="form-control" rows="3"></textarea>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Supplier name *</label>
+            <input type="text" name="name" id="esName" class="form-control" required />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Category / what they supply</label>
+            <input type="text" name="category" id="esCategory" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Contact person</label>
+            <input type="text" name="contact_person" id="esContact" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Phone</label>
+            <input type="text" name="phone" id="esPhone" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small mb-1">Email</label>
+            <input type="email" name="email" id="esEmail" class="form-control" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small mb-1">Payment modes</label>
+            <input type="text" name="payment_methods" id="esModes" class="form-control"
+                   placeholder="M-Pesa, bank transfer, cash" />
+          </div>
+          <div class="col-12">
+            <label class="form-label small mb-1">Payment details / instructions</label>
+            <textarea name="payment_instructions" id="esPayment" class="form-control" rows="3"
+                      placeholder="M-Pesa number, bank account, account name, etc."></textarea>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -119,7 +207,12 @@
     button.addEventListener("click", () => {
       document.getElementById("esId").value = button.dataset.id;
       document.getElementById("esName").value = button.dataset.name;
-      document.getElementById("esPayment").value = button.dataset.payment;
+      document.getElementById("esCategory").value = button.dataset.category || "";
+      document.getElementById("esContact").value = button.dataset.contact || "";
+      document.getElementById("esPhone").value = button.dataset.phone || "";
+      document.getElementById("esEmail").value = button.dataset.email || "";
+      document.getElementById("esModes").value = button.dataset.modes || "";
+      document.getElementById("esPayment").value = button.dataset.payment || "";
       editSupplierModal.show();
     });
   });

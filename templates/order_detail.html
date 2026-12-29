@@ -169,6 +169,10 @@
             </td>
             <td class="fw-semibold">
               {{ line.item_name }}
+              {% if line.item_id %}
+                <a class="ms-1 small text-muted" href="{{ url_for('catalog.item_records', item_id=line.item_id) }}"
+                   title="View sales records for this item"><i class="bi bi-clock-history"></i></a>
+              {% endif %}
               {% if line.is_loss %}<span class="badge bg-danger ms-1">Loss</span>{% endif %}
             </td>
             <td>
@@ -322,6 +326,10 @@
           <tr class="{% if line.is_loss %}table-danger{% endif %}">
             <td class="fw-semibold">
               {{ line.item_name }}
+              {% if line.item_id %}
+                <a class="ms-1 small text-muted" href="{{ url_for('catalog.item_records', item_id=line.item_id) }}"
+                   title="View sales records for this item"><i class="bi bi-clock-history"></i></a>
+              {% endif %}
               {% if line.is_loss %}<span class="badge bg-danger ms-1">Loss</span>{% endif %}
             </td>
             <td>{{ line.supplier_label or '—' }}</td>

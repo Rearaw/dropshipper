@@ -227,6 +227,7 @@ def settings():
                 new_logo = ""
 
             setting.business_name = name
+            setting.tagline = clean_name(request.form.get("tagline"))
             setting.address = clean_name(request.form.get("address"))
             setting.phone = clean_name(request.form.get("phone"))
             setting.email = clean_name(request.form.get("email"))

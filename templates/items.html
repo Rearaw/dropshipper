@@ -86,7 +86,8 @@
           {% for item in items %}
           <tr class="{% if item.is_loss %}table-danger{% endif %}">
             <td class="fw-semibold">
-              {{ item.name }}
+              <a href="{{ url_for('catalog.item_records', item_id=item.id) }}"
+                 class="text-decoration-none">{{ item.name }}</a>
               {% if item.is_loss %}
                 <span class="badge bg-danger ms-1"
                       title="Selling below cost by {{ item.loss_per_unit|money }} per unit">Loss</span>
@@ -103,7 +104,11 @@
             <td class="text-end">
               {% if item.last_sale_price is not none %}{{ item.last_sale_price|money }}{% else %}—{% endif %}
             </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('catalog.item_records', item_id=item.id) }}"
+                 class="btn btn-sm btn-outline-secondary" title="Sales records for this item">
+                <i class="bi bi-clock-history"></i>
+              </a>
               <button type="button" class="btn btn-sm btn-outline-primary btn-edit-item"
                       data-id="{{ item.id }}"
                       data-name="{{ item.name }}"

@@ -17,16 +17,22 @@
 <div class="card shadow-sm">
   <div class="card-body">
     <form method="post" enctype="multipart/form-data" class="row g-3">
-      <div class="col-md-6">
+      <div class="col-md-4">
         <label class="form-label small fw-semibold">Business name *</label>
         <input type="text" name="business_name" class="form-control"
                value="{{ setting.business_name }}" required />
         <div class="form-text">Printed at the top of receipts, quotes and dealer reports.</div>
       </div>
-      <div class="col-md-6">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold">Tagline</label>
+        <input type="text" name="tagline" class="form-control" maxlength="200"
+               value="{{ setting.tagline }}" placeholder="e.g. Fast, trusted gadgets delivered" />
+        <div class="form-text">Short slogan shown with your business name in the app, receipts and quotes.</div>
+      </div>
+      <div class="col-md-3">
         <label class="form-label small fw-semibold">Currency</label>
         <input type="text" class="form-control" value="{{ currency_symbol }}" disabled />
-        <div class="form-text">Set with the <code>CURRENCY_SYMBOL</code> environment variable.</div>
+        <div class="form-text">Set with <code>CURRENCY_SYMBOL</code>.</div>
       </div>
 
       <div class="col-md-6">

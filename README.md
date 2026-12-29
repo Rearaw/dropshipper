@@ -7,8 +7,8 @@ from different suppliers; a customer order can mix suppliers. When an order is a
 1. **Customer receipt (A4)** — professional business header, items, totals, amount in words,
    and **How to pay** instructions. Supplier costs and profit are never shown.
 2. **Customer receipt (80 mm thermal)** — compact till-roll version of the same receipt.
-3. **Dealer supplier report (A4, internal)** — where each item is sourced, the supplier's
-   payment instructions, supplier payment status, and a profit summary (supplier cost vs
+3. **Dealer supplier report (A4, internal)** — where each item is sourced, supplier contact
+   and payment details, supplier payment status, and a profit summary (supplier cost vs
    resale price).
 
 Draft orders can also generate an **A4 or thermal quotation/proforma** on demand. Quotes
@@ -25,6 +25,8 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 |---|---|
 | **Accounts** | Roles: `admin`, `dealer`, `cashier`. Dealer/cashier manage and approve **only their own** orders; admin does everything. |
 | **Catalog** | Saved items with supplier, buying price and previous sale price. Search by typing. |
+| **Item records** | Open an item (or its clock icon) to see how it was sold: date, order/receipt, customer, quantity, unit price, revenue, cost, profit, seller and status. Sold, pending and all-record views are included. |
+| **Suppliers** | Supplier directory with contact person, phone, email, category (what they supply), payment modes and payment details/instructions. |
 | **Supplier discovery** | While typing a new item, the app suggests suppliers already linked to similar saved items. You can pick one, create a new supplier inline, or save the item without a supplier. |
 | **Orders** | One order can contain items from many suppliers. Draft/quote → approve selected lines (partial approval supported) → approved/paid. |
 | **Approval** | Records the customer payment method + reference, assigns supplier/payment snapshots, and generates the A4 receipt, thermal receipt and dealer report. Missing suppliers trigger a reminder before approval. |
@@ -34,7 +36,7 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 | **CSV** | Export the full item catalog to CSV. Import an order from CSV into a new draft: map arbitrary column headings, include quantities, supplier, buying price and sale price. Missing catalog items and suppliers are created automatically. |
 | **Audit** | Approvals are immutable. Admin can void an approval to reopen its items; old PDFs are retained and excluded from reports. |
 | **PDFs** | Generated server-side with ReportLab: A4 + 80 mm thermal receipts, A4 dealer report, and on-demand A4/thermal quotes. Issued approval PDFs are stored under `instance/documents/`. |
-| **Branding** | Business name, address, phone, email, website, KRA PIN, VAT number, logo, payment instructions and receipt footer under **Admin → Business settings**. |
+| **Branding** | Business name, tagline, address, phone, email, website, KRA PIN, VAT number, logo, payment instructions and receipt footer under **Admin → Business settings**. |
 
 ---
 
@@ -123,9 +125,10 @@ You can put these in a `.env` file; `python-dotenv` is installed.
 ## Workflow
 
 1. **Create users** (admin) under **Admin → Users**.
-2. Set the business **name, address, phone, email, website, KRA PIN, VAT number, logo,
-   default payment instructions and receipt footer** under **Admin → Business settings**.
-3. Add **suppliers** (name + payment instructions) under **Suppliers**.
+2. Set the business **name, tagline, address, phone, email, website, KRA PIN, VAT number,
+   logo, default payment instructions and receipt footer** under **Admin → Business settings**.
+3. Add **suppliers** under **Suppliers**: name, category (what they supply), contact person,
+   phone, email, payment modes and payment details/instructions.
 4. **New order**:
    - Search saved items and add them to the order.
    - For a new item, click **New item**. As you type, suppliers already linked to similar
@@ -148,6 +151,9 @@ You can put these in a `.env` file; `python-dotenv` is installed.
    instructions, and tick several rows to mark them paid or unpaid in one action.
 8. Use **Reports** for revenue, supplier cost, profit, margin, profit by order/supplier and
    outstanding supplier payments.
+9. Open **Catalog**, then click an item name or its clock icon, to see the item's sales
+   records and performance summary. Dealers/cashiers see records from their own orders only;
+   admin sees all orders.
 
 ### Import an order from CSV
 
@@ -203,7 +209,7 @@ simpos/
 ├── templates/
 │   ├── base.html, login.html, error.html
 │   ├── order_form.html, order_detail.html, orders.html, order_import.html
-│   ├── items.html, suppliers.html
+│   ├── items.html, item_records.html, suppliers.html
 │   ├── supplier_payments.html, reports.html
 │   └── users.html, settings.html
 ├── static/
@@ -251,6 +257,7 @@ server-rendered form posts with redirects.
 | Add/edit catalog items and suppliers | ✅ | ✅ |
 | Import draft orders from CSV | ✅ | ✅ own orders |
 | Export catalog to CSV | ✅ | ✅ |
+| View item sales records | all items | own orders only |
 | Delete catalog items / suppliers | ✅ | ❌ |
 | Mark supplier payments | ✅ | own orders |
 

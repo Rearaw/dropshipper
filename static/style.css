@@ -53,9 +53,20 @@ main.container-fluid {
 
 .navbar-brand {
   font-size: 1.05rem;
+  line-height: 1.12;
   letter-spacing: 0.01em;
-  max-width: 260px;
+  max-width: 320px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navbar-brand .brand-tagline {
+  margin-left: 1.85rem;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -188,6 +199,6 @@ button .spinner-border-sm {
 
 @media (max-width: 1200px) {
   .navbar-brand {
-    max-width: 200px;
+    max-width: 230px;
   }
 }
