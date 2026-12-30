@@ -107,7 +107,7 @@
   </nav>
 {% endif %}
 
-<main class="container-fluid py-3 {% if not current_user.is_authenticated %}login-shell{% endif %}">
+<main class="container-fluid py-3 {% block main_class %}{% if not current_user.is_authenticated %}login-shell{% endif %}{% endblock %}">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
       {% set css = 'danger' if category in ['error', 'danger'] else category %}

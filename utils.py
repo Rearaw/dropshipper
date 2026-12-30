@@ -2,8 +2,10 @@
 utils.py – Shared helpers: validation, money handling, permissions, Jinja helpers.
 """
 import re
+import socket
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
+from ipaddress import ip_address
 
 from flask import abort, current_app, flash, url_for
 from flask_login import current_user, login_required
@@ -26,6 +28,44 @@ def clean_name(value) -> str:
 def normalize_name(value) -> str:
     """Case-insensitive key used for unique names and search."""
     return clean_name(value).lower()
+
+
+# ── Network helper ──────────────────────────────────────────
+
+def get_lan_ip():
+    """Best-effort non-loopback IPv4 address for sharing the app on a LAN."""
+    candidates = []
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.settimeout(0.25)
+        sock.connect(("8.8.8.8", 80))
+        candidates.append(sock.getsockname()[0])
+    except OSError:
+        pass
+    finally:
+        sock.close()
+
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            candidates.append(info[4][0])
+        candidates.append(socket.gethostbyname(hostname))
+    except OSError:
+        pass
+
+    for candidate in candidates:
+        try:
+            address = ip_address(candidate)
+        except ValueError:
+            continue
+        if (
+            address.version == 4
+            and not address.is_loopback
+            and not address.is_unspecified
+            and not address.is_link_local
+        ):
+            return candidate
+    return None
 
 
 # ── Numeric helpers ─────────────────────────────────────────

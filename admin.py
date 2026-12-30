@@ -197,8 +197,8 @@ def delete_user(user_id):
 
 
 @bp.route("/branding/logo")
-@role_required("admin")
 def business_logo():
+    """Public read-only branding image used on the login screen and settings preview."""
     setting = BusinessSetting.get()
     if not setting.logo_filename:
         abort(404)

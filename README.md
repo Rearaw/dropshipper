@@ -24,6 +24,7 @@ There is no stock tracking: the dealer/cashier verifies availability with the su
 | Area | Details |
 |---|---|
 | **Accounts** | Roles: `admin`, `dealer`, `cashier`. Dealer/cashier manage and approve **only their own** orders; admin does everything. |
+| **Login page** | Branded split-screen sign-in page with uploaded logo, business name, tagline, password visibility toggle and copyable local-network URL for opening the app from another computer. |
 | **Catalog** | Saved items with supplier, buying price and previous sale price. Search by typing. |
 | **Item records** | Open an item (or its clock icon) to see how it was sold: date, order/receipt, customer, quantity, unit price, revenue, cost, profit, seller and status. Sold, pending and all-record views are included. |
 | **Suppliers** | Supplier directory with contact person, phone, email, category (what they supply), payment modes and payment details/instructions. |
@@ -83,7 +84,8 @@ ip addr show wlan0
 ```
 
 Then open `http://<phone-ip>:5000` on the other computer, for example
-`http://192.168.1.25:5000`.
+`http://192.168.1.25:5000`. The login page also shows this local-network address at the
+bottom, with a button to copy it, so you can share it without running a terminal command.
 
 - Both devices must be on the same Wi-Fi network.
 - If the other computer cannot connect, check that the router is not using client/AP

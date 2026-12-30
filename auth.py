@@ -6,7 +6,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from extensions import db
 from models import User
-from utils import normalize_name, safe_next_url
+from utils import get_lan_ip, normalize_name, safe_next_url
 
 bp = Blueprint("auth", __name__)
 
@@ -27,7 +27,14 @@ def login():
             return redirect(safe_next_url(request.args.get("next")))
         flash("Invalid username or password.", "danger")
 
-    return render_template("login.html")
+    lan_ip = get_lan_ip()
+    lan_url = ""
+    if lan_ip:
+        port = str(request.environ.get("SERVER_PORT") or "5000")
+        lan_url = (
+            f"http://{lan_ip}" if port == "80" else f"http://{lan_ip}:{port}"
+        )
+    return render_template("login.html", lan_url=lan_url)
 
 
 @bp.route("/logout", methods=["POST"])

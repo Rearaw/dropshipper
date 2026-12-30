@@ -1,39 +1,191 @@
 {% extends "base.html" %}
-{% block title %}Sign in – SimPOS{% endblock %}
+{% block title %}Sign in – {{ business_name }}{% endblock %}
+{% block main_class %}login-page-shell{% endblock %}
 
 {% block content %}
-<div class="login-card card shadow-sm">
-  <div class="card-body p-4">
-    <div class="text-center mb-4">
-      <div class="display-5 text-primary mb-2"><i class="bi bi-box-seam"></i></div>
-      <h4 class="mb-1">{{ business_name }}</h4>
-      {% if business_tagline %}
-        <p class="text-primary fw-semibold small mb-1">{{ business_tagline }}</p>
-      {% endif %}
-      <p class="text-muted small mb-0">Dropshipping orders, receipts &amp; dealer profit reports</p>
+<div class="login-stage">
+  <div class="login-panel">
+    <section class="login-brand-panel">
+      <div class="login-brand-top">
+        <div class="login-logo">
+          {% if business_has_logo %}
+            <img src="{{ url_for('admin.business_logo') }}" alt="{{ business_name }} logo" />
+          {% else %}
+            <i class="bi bi-box-seam"></i>
+          {% endif %}
+        </div>
+        <div>
+          <div class="login-brand-kicker">Point of sale</div>
+          <h1 class="login-brand-name">{{ business_name }}</h1>
+          {% if business_tagline %}
+            <p class="login-brand-tagline">{{ business_tagline }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="login-brand-copy">
+        <h2>Orders, receipts and profit in one place.</h2>
+        <p>
+          Create quotes, approve payments, print customer receipts and keep track of
+          supplier profit from your local network.
+        </p>
+      </div>
+
+      <ul class="login-feature-list">
+        <li>
+          <i class="bi bi-receipt-cutoff"></i>
+          <span>Professional receipts &amp; quotations</span>
+        </li>
+        <li>
+          <i class="bi bi-graph-up-arrow"></i>
+          <span>Clear dealer profit reports</span>
+        </li>
+        <li>
+          <i class="bi bi-wifi"></i>
+          <span>Works offline on your local network</span>
+        </li>
+      </ul>
+
+      <div class="login-brand-foot">Secure staff access</div>
+    </section>
+
+    <section class="login-form-panel">
+      <div class="login-form-inner">
+        <div class="mb-4">
+          <span class="login-welcome-pill">
+            <i class="bi bi-shield-lock me-1"></i>Staff sign in
+          </span>
+          <h3 class="mt-3 mb-1">Welcome back</h3>
+          <p class="text-muted small mb-0">Sign in to manage orders and receipts.</p>
+        </div>
+
+        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="username">Username</label>
+            <div class="input-group login-input-group">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input type="text" name="username" id="username" class="form-control"
+                     autocomplete="username" autofocus required />
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="password">Password</label>
+            <div class="input-group login-input-group">
+              <span class="input-group-text"><i class="bi bi-lock"></i></span>
+              <input type="password" name="password" id="password" class="form-control"
+                     autocomplete="current-password" required />
+              <button type="button" class="btn login-password-toggle" id="togglePassword"
+                      aria-label="Show password" aria-pressed="false">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-check mb-4">
+            <input class="form-check-input" type="checkbox" name="remember" id="remember" />
+            <label class="form-check-label small" for="remember">Keep me signed in</label>
+          </div>
+
+          <button class="btn btn-primary login-submit w-100" type="submit">
+            <span>Sign in</span>
+            <i class="bi bi-arrow-right ms-2"></i>
+          </button>
+        </form>
+
+        <p class="text-muted small text-center mt-4 mb-0">
+          Accounts are created by the administrator.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <div class="login-network-card">
+    <div class="login-network-icon">
+      <i class="bi bi-pc-display-horizontal"></i>
     </div>
-
-    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
-      <div class="mb-3">
-        <label class="form-label small fw-semibold">Username</label>
-        <input type="text" name="username" class="form-control" autofocus required />
-      </div>
-      <div class="mb-3">
-        <label class="form-label small fw-semibold">Password</label>
-        <input type="password" name="password" class="form-control" required />
-      </div>
-      <div class="form-check mb-3">
-        <input class="form-check-input" type="checkbox" name="remember" id="remember" />
-        <label class="form-check-label small" for="remember">Keep me signed in</label>
-      </div>
-      <button class="btn btn-primary w-100" type="submit">
-        <i class="bi bi-box-arrow-in-right me-1"></i>Sign in
-      </button>
-    </form>
-
-    <p class="text-muted small text-center mt-3 mb-0">
-      Accounts are created by the administrator.
-    </p>
+    <div class="login-network-copy">
+      <div class="fw-semibold small">Open from another computer on this network</div>
+      {% if lan_url %}
+        <div class="text-muted small">
+          On the same Wi-Fi, open this address in a browser:
+        </div>
+        <div class="login-network-address">
+          <span class="login-lan-url font-monospace">{{ lan_url }}</span>
+          <button type="button" class="btn btn-sm login-copy-btn" id="copyLanAddress"
+                  data-address="{{ lan_url }}" title="Copy network address">
+            <i class="bi bi-copy me-1"></i><span>Copy</span>
+          </button>
+        </div>
+      {% else %}
+        <div class="text-muted small mt-1">
+          Could not detect a local network address. Connect this device to Wi-Fi or a LAN
+          and restart the app before sharing it with another computer.
+        </div>
+      {% endif %}
+    </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const togglePassword = document.getElementById("togglePassword");
+  const passwordInput = document.getElementById("password");
+  if (togglePassword && passwordInput) {
+    togglePassword.addEventListener("click", () => {
+      const showing = passwordInput.type === "text";
+      passwordInput.type = showing ? "password" : "text";
+      togglePassword.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      togglePassword.setAttribute("aria-pressed", String(!showing));
+      const icon = togglePassword.querySelector("i");
+      if (icon) icon.className = showing ? "bi bi-eye" : "bi bi-eye-slash";
+      passwordInput.focus();
+    });
+  }
+
+  const copyButton = document.getElementById("copyLanAddress");
+  if (copyButton) {
+    copyButton.addEventListener("click", async () => {
+      const address = copyButton.dataset.address || "";
+      let copied = false;
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(address);
+          copied = true;
+        }
+      } catch (_error) {
+        copied = false;
+      }
+
+      if (!copied) {
+        const helper = document.createElement("textarea");
+        helper.value = address;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch (_error) {
+          copied = false;
+        }
+        document.body.removeChild(helper);
+      }
+
+      if (copied) {
+        const label = copyButton.querySelector("span");
+        const icon = copyButton.querySelector("i");
+        if (label) label.textContent = "Copied";
+        if (icon) icon.className = "bi bi-check2 me-1";
+        window.setTimeout(() => {
+          if (label) label.textContent = "Copy";
+          if (icon) icon.className = "bi bi-copy me-1";
+        }, 1800);
+      }
+    });
+  }
+</script>
 {% endblock %}

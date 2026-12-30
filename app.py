@@ -3,7 +3,6 @@ app.py – Flask application factory + entry point.
 """
 import mimetypes
 import os
-import socket
 
 from dotenv import load_dotenv
 from flask import Flask, render_template
@@ -77,6 +76,7 @@ def create_app(config: dict = None) -> Flask:
         return {
             "business_name": setting.business_name if setting else "SimPOS",
             "business_tagline": setting.tagline if setting else "",
+            "business_has_logo": bool(setting and setting.logo_path),
             "currency_symbol": app.config["CURRENCY_SYMBOL"],
         }
 
@@ -192,21 +192,12 @@ def load_user(user_id):
 # ── Dev server entry point ───────────────────────────────
 app = create_app()
 
-def _lan_ip():
-    """Best-effort local network address, useful on Termux."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.connect(("8.8.8.8", 80))
-        return sock.getsockname()[0]
-    except OSError:
-        return None
-    finally:
-        sock.close()
-
 
 if __name__ == "__main__":
+    from utils import get_lan_ip
+
     debug = os.environ.get("FLASK_ENV", "development") != "production"
-    lan_ip = _lan_ip()
+    lan_ip = get_lan_ip()
     print("SimPOS is running at:")
     print("  Local:   http://127.0.0.1:5000")
     if lan_ip:
